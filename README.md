@@ -3,9 +3,10 @@
 [![CI](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml)
 
 **In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
-changed, such as cleared forest, new buildings or flooding. Most systems like this need people to hand-label
-thousands of "this changed" examples. This one first learns what satellite images look like from **unlabelled**
-photos, then compares what its neural network "sees" in the two photos.
+changed. Most systems like this need people to hand-label thousands of "this changed" examples. This one first
+learns what satellite images look like from **unlabelled** photos, then compares what its neural network "sees" in
+the two photos. It has only been tested on urban change (new buildings, roads, construction); other kinds of change
+such as deforestation or flooding have not been tested.
 
 **Project page (pictures, results, glossary):** https://inshal8717.github.io/self-supervised-satellite-change-detection-train/
 
@@ -13,12 +14,13 @@ photos, then compares what its neural network "sees" in the two photos.
 > The original network loses clearly to a plain colour difference there. An improved version, trained on
 > before/after pairs without labels, is better than the colour difference on most city scenes but fails on
 > farmland, and **does not beat it overall** on the measure fixed in advance (test F1 0.185 against 0.270). On
-> synthetic scenes every method is near perfect, so those numbers only check that the pipeline runs. Earlier figures
+> synthetic scenes every method is near perfect, so those numbers only check that the pipeline runs and say nothing
+> about real-world accuracy. Every results section below is labelled **synthetic** or **real data**. Earlier figures
 > in this repository (AUROC 0.98) were measured on the training scenes and are withdrawn.
 
-## What it looks like
+## What it looks like (synthetic example)
 
-One held-out synthetic scene. Orange means "changed". The first two are the question, the third is the answer key,
+One held-out **synthetic** scene. Orange means "changed". The first two are the question, the third is the answer key,
 and the rest are attempts at the answer.
 
 | Before | After | What really changed | Trained network | Same network, old scaling | Colour difference, raw |
@@ -28,7 +30,7 @@ and the rest are attempts at the answer.
 With the old scaling, the network marks most of the scene as changed. With the fix it finds the patch, though it still
 marks some extra pixels.
 
-## Results on held-out synthetic scenes
+## Results on held-out synthetic scenes (pipeline check only, not real-world)
 
 The network was pretrained on scenes 0–7 and scored on scenes 8–11, which it never saw. Every method uses the same
 scenes and the same per-scene Otsu cut-off. Reproduce with `python scripts/reproduce_results.py`.
@@ -64,7 +66,7 @@ behaviour so that comparison stays reproducible.
 The scenes are synthetic, with flat, distinct changed patches and mild noise, so every method here finds them easily.
 These numbers check that the pipeline runs and show how the methods compare. They do not predict real-world accuracy.
 
-## Results on real data (v2)
+## Results on real data (v2): OSCD, real Sentinel-2 imagery
 
 The synthetic scenes above are too easy to separate the methods, so v2 tests on real imagery: the
 [OSCD benchmark](docs/DATA_SOURCES.md), split by scene into 9 train, 5 validation and 10 test scenes. Thresholds are
@@ -98,6 +100,24 @@ What this shows:
 Details, per-scene tables and failure examples: [`docs/V2_RESULTS.md`](docs/V2_RESULTS.md). Every experiment, kept
 or discarded: [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md). Summary of the improvement loop:
 [`docs/V2_IMPROVEMENT_SUMMARY.md`](docs/V2_IMPROVEMENT_SUMMARY.md).
+
+### Why the trained model underperforms the simple baselines
+
+These are the causes the experiments support, plus one that is a hypothesis.
+
+1. **The training signal is not about change.** Contrastive pretraining teaches the network to recognise that two
+   augmented views of one image match. Nothing in that task says which differences count as change, so the features
+   also react to season, lighting and crop cycles. The pair loss helped because it uses the same place at two dates.
+2. **Only nine training scenes.** The network is trained on very little real imagery, and v1 pretraining did not beat
+   random weights on real data (table above).
+3. **Seasonal change in farmland is read as change.** On three of ten test scenes this decides the pooled score. A
+   colour difference also reacts to crops, but it is less affected here.
+4. **Validation could not show it.** All five validation scenes are cities, so tuning never saw the failure.
+5. **Hypothesis, untested:** the 8 px filter and the raw-values difference score 0.275 and 0.331, so the baselines
+   may be strong partly because OSCD labels large, bright urban changes that a colour difference captures well.
+
+The remedies not yet tried (farmland in validation, supervised comparison, more training scenes) are listed in
+[`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
 
 ### Case studies in the UAE
 

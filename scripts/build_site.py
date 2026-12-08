@@ -333,7 +333,7 @@ def build(history: list[dict], report: dict, baselines: dict[str, dict[str, floa
 <main>
 <h1>Finding what changed between two satellite photos</h1>
 <p class="lede">Give it two photos of the same place taken months apart, and it marks the pixels that
-changed: cleared forest, new buildings, flooding. It learns what satellite images look like from
+changed: new buildings and other urban change (other kinds of change are untested). It learns what satellite images look like from
 <strong>unlabelled</strong> photos, so nobody has to hand-label thousands of examples.</p>
 <p class="note"><strong>Status:</strong> a research project. {status_line(baselines)}</p>
 <p class="links">
