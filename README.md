@@ -1,6 +1,6 @@
 # Self-Supervised Satellite Change Detection
 
-[![CI](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml)
+
 
 **In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
 changed, such as cleared forest, new buildings or flooding. Most systems like this need people to hand-label
