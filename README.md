@@ -18,6 +18,34 @@ such as deforestation or flooding have not been tested.
 > about real-world accuracy. Every results section below is labelled **synthetic** or **real data**. Earlier figures
 > in this repository (AUROC 0.98) were measured on the training scenes and are withdrawn.
 
+## What the project does and how to run it
+
+**Task.** Input: two co-registered Sentinel-2 images (bands B02, B03, B04, B08, 10 m) of one place at two dates.
+Output: a per-pixel change score map and a binary change mask. It says *where* something changed, not *what*.
+
+**How it works.**
+
+1. **Pretrain without labels.** A small CNN learns features from single satellite images by matching two augmented
+   views of the same patch (SimCLR-style contrastive loss). v2 adds a second, also label-free loss that matches the
+   same patch at two dates, so the network learns to ignore differences that do not matter.
+2. **Compare.** Both dates go through the same network. The cosine distance between their features is the change score.
+3. **Decide.** A threshold fitted on validation scenes turns the score into a mask.
+
+**How to run it** (Python 3.10+, CPU is enough):
+
+| Goal | Command | Time |
+| --- | --- | --- |
+| Check the install on synthetic data | `pip install -e ".[geo,test,lint,dashboard]"` then `python scripts/demo.py --synthetic` | ~1 min |
+| Your own before/after pair | `python -m sat_change.predict --before b.tif --after a.tif --checkpoint outputs/demo/best.pt --output out.tif` | seconds |
+| Reproduce the real-data results | see "Reproduce the real-data results" below | ~70 min |
+| Interactive dashboard | `streamlit run app.py` | - |
+
+A checkpoint is needed for your own pair. Train one with `scripts/demo.py` or `scripts/train_v2.py`; checkpoints are not
+stored in the repository. Details are under "Quick start" and "Real satellite data".
+
+**Result in one line:** on real data the improved network beats the old one but not a plain colour difference
+(pooled test F1 0.185 against 0.270). Use it as a research baseline, not a product.
+
 ## What it looks like (synthetic example)
 
 One held-out **synthetic** scene. Orange means "changed". The first two are the question, the third is the answer key,
@@ -311,6 +339,28 @@ Not done yet:
 - **The untested experiments** listed at the end of [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
 - **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
   easier to show.
+
+## Where this approach could beat labelled imagery
+
+None of this has been shown yet. The supervised comparison has not been run, and today the label-free network loses to
+a colour difference. These are the conditions under which the label-free approach has a real chance, each with a test
+that would confirm or reject it.
+
+1. **Scale of unlabelled data.** Change labels are scarce (OSCD has 24 pairs), but unlabelled Sentinel-2 is not. Pretraining
+   on thousands of pairs across climates and seasons is where a supervised model on 9 scenes cannot follow.
+   *Test:* plot score against number of pretraining pairs, against a U-Net trained on the same 9 labelled scenes.
+2. **Few labels, or none, in the target region.** A supervised model trained on cities can fail on a desert or
+   farmland site with no labels. A label-free model can be pretrained on the target region itself.
+   *Test:* train on OSCD cities, evaluate on the UAE sites with labels drawn by hand, against pretraining on UAE imagery.
+3. **Learning what not to call change.** The pair loss already helps. Pretraining with matched pairs across seasons,
+   haze and small misregistration could teach the network to ignore crops and lighting, the exact failure seen here.
+   *Test:* add farmland to validation, then check whether the three failing scenes recover.
+4. **Fine-tuning on a few labels.** Pretrained features plus a small head on 5 to 10 labelled scenes often beat training from
+   scratch on the same labels. *Test:* the same labelled scenes, pretrained versus random initialisation.
+5. **Label noise and annotator bias.** OSCD marks urban change only, so a supervised model learns that definition. A label-free
+   score ranks all change and could be thresholded for other uses. *Test:* this needs a benchmark with other change types.
+
+Until the supervised baseline exists, "better than labelled imagery" stays a hypothesis.
 
 ## Limitations
 
