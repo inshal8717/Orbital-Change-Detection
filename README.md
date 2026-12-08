@@ -3,20 +3,52 @@
 
 
 **In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
-changed, such as cleared forest, new buildings or flooding. Most systems like this need people to hand-label
-thousands of "this changed" examples. This one first learns what satellite images look like from **unlabelled**
-photos, then compares what its neural network "sees" in the two photos.
+changed. Most systems like this need people to hand-label thousands of "this changed" examples. This one first
+learns what satellite images look like from **unlabelled** photos, then compares what its neural network "sees" in
+the two photos. It has only been tested on urban change (new buildings, roads, construction); other kinds of change
+such as deforestation or flooding have not been tested.
 
 **Project page (pictures, results, glossary):** https://inshal8717.github.io/self-supervised-satellite-change-detection-train/
 
-> **Status: a research project.** After fixing a brightness-scaling flaw (below), the trained network ranks changed
-> pixels almost perfectly on held-out synthetic scenes. It is **not** yet shown to beat a plain colour difference or
-> an untrained network, and it has not been tested on real data. Earlier figures in this repository (AUROC 0.98) were
-> measured on the training scenes and are withdrawn.
+> **Status: a research project.** Tested on real data in v2 (OSCD, 24 Sentinel-2 scene pairs with change masks).
+> The original network loses clearly to a plain colour difference there. An improved version, trained on
+> before/after pairs without labels, is better than the colour difference on most city scenes but fails on
+> farmland, and **does not beat it overall** on the measure fixed in advance (test F1 0.185 against 0.270). On
+> synthetic scenes every method is near perfect, so those numbers only check that the pipeline runs and say nothing
+> about real-world accuracy. Every results section below is labelled **synthetic** or **real data**. Earlier figures
+> in this repository (AUROC 0.98) were measured on the training scenes and are withdrawn.
 
-## What it looks like
+## What the project does and how to run it
 
-One held-out synthetic scene. Orange means "changed". The first two are the question, the third is the answer key,
+**Task.** Input: two co-registered Sentinel-2 images (bands B02, B03, B04, B08, 10 m) of one place at two dates.
+Output: a per-pixel change score map and a binary change mask. It says *where* something changed, not *what*.
+
+**How it works.**
+
+1. **Pretrain without labels.** A small CNN learns features from single satellite images by matching two augmented
+   views of the same patch (SimCLR-style contrastive loss). v2 adds a second, also label-free loss that matches the
+   same patch at two dates, so the network learns to ignore differences that do not matter.
+2. **Compare.** Both dates go through the same network. The cosine distance between their features is the change score.
+3. **Decide.** A threshold fitted on validation scenes turns the score into a mask.
+
+**How to run it** (Python 3.10+, CPU is enough):
+
+| Goal | Command | Time |
+| --- | --- | --- |
+| Check the install on synthetic data | `pip install -e ".[geo,test,lint,dashboard]"` then `python scripts/demo.py --synthetic` | ~1 min |
+| Your own before/after pair | `python -m sat_change.predict --before b.tif --after a.tif --checkpoint outputs/demo/best.pt --output out.tif` | seconds |
+| Reproduce the real-data results | see "Reproduce the real-data results" below | ~70 min |
+| Interactive dashboard | `streamlit run app.py` | - |
+
+A checkpoint is needed for your own pair. Train one with `scripts/demo.py` or `scripts/train_v2.py`; checkpoints are not
+stored in the repository. Details are under "Quick start" and "Real satellite data".
+
+**Result in one line:** on real data the improved network beats the old one but not a plain colour difference
+(pooled test F1 0.185 against 0.270). Use it as a research baseline, not a product.
+
+## What it looks like (synthetic example)
+
+One held-out **synthetic** scene. Orange means "changed". The first two are the question, the third is the answer key,
 and the rest are attempts at the answer.
 
 | Before | After | What really changed | Trained network | Same network, old scaling | Colour difference, raw |
@@ -26,7 +58,7 @@ and the rest are attempts at the answer.
 With the old scaling, the network marks most of the scene as changed. With the fix it finds the patch, though it still
 marks some extra pixels.
 
-## Results on held-out synthetic scenes
+## Results on held-out synthetic scenes (pipeline check only, not real-world)
 
 The network was pretrained on scenes 0–7 and scored on scenes 8–11, which it never saw. Every method uses the same
 scenes and the same per-scene Otsu cut-off. Reproduce with `python scripts/reproduce_results.py`.
@@ -61,6 +93,89 @@ behaviour so that comparison stays reproducible.
 
 The scenes are synthetic, with flat, distinct changed patches and mild noise, so every method here finds them easily.
 These numbers check that the pipeline runs and show how the methods compare. They do not predict real-world accuracy.
+
+## Results on real data (v2): OSCD, real Sentinel-2 imagery
+
+The synthetic scenes above are too easy to separate the methods, so v2 tests on real imagery: the
+[OSCD benchmark](docs/DATA_SOURCES.md), split by scene into 9 train, 5 validation and 10 test scenes. Thresholds are
+fitted on the validation scenes and the test scenes are scored once per configuration. Three seeds per network.
+
+F1 and the other map metrics below count all test pixels together. This was the measure fixed before testing.
+
+<!-- v2:test_combined file=v2_results_final.json base=v2_results.json -->
+| Method | AUROC | PR-AUC | F1 | IoU | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v1 network, as it was (Part A) | 0.628 ± 0.005 | 0.075 ± 0.002 | 0.127 ± 0.003 | 0.068 ± 0.002 | 0.079 ± 0.003 | 0.330 ± 0.062 |
+| Improved network (after the loop) | 0.785 ± 0.007 | 0.111 ± 0.004 | 0.185 ± 0.004 | 0.102 ± 0.002 | 0.125 ± 0.004 | 0.355 ± 0.002 |
+| Improved scoring, untrained network | 0.694 ± 0.003 | 0.085 ± 0.003 | 0.155 ± 0.004 | 0.084 ± 0.002 | 0.092 ± 0.003 | 0.503 ± 0.021 |
+| Colour difference, shared stretch | 0.738 | 0.214 | 0.270 | 0.156 | 0.261 | 0.278 |
+| Colour difference, raw values | 0.760 | 0.291 | 0.330 | 0.197 | 0.442 | 0.263 |
+<!-- /v2 -->
+
+What this shows:
+
+1. **The v1 network does not work on real data.** It is far below a colour difference, and pretraining did not beat
+   random weights.
+2. **The improved network is a clear step up from v1,** from three changes found on validation scenes: drop the
+   coarsest feature scale, add a loss that compares the same patch at two dates (no labels), and lower the contrastive
+   temperature.
+3. **It still does not beat the colour difference overall.** Averaged per scene it does (F1 0.273 against 0.241), and
+   it wins on 5 or 6 of 10 scenes. But on three scenes with farmland it marks seasonal crop change as change, and those
+   false marks decide the pooled score.
+4. **Validation did not warn about this.** On the five validation scenes, all of them cities, the improved network
+   was ahead (0.292 against 0.224).
+
+Details, per-scene tables and failure examples: [`docs/V2_RESULTS.md`](docs/V2_RESULTS.md). Every experiment, kept
+or discarded: [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md). Summary of the improvement loop:
+[`docs/V2_IMPROVEMENT_SUMMARY.md`](docs/V2_IMPROVEMENT_SUMMARY.md).
+
+### Why the trained model underperforms the simple baselines
+
+These are the causes the experiments support, plus one that is a hypothesis.
+
+1. **The training signal is not about change.** Contrastive pretraining teaches the network to recognise that two
+   augmented views of one image match. Nothing in that task says which differences count as change, so the features
+   also react to season, lighting and crop cycles. The pair loss helped because it uses the same place at two dates.
+2. **Only nine training scenes.** The network is trained on very little real imagery, and v1 pretraining did not beat
+   random weights on real data (table above).
+3. **Seasonal change in farmland is read as change.** On three of ten test scenes this decides the pooled score. A
+   colour difference also reacts to crops, but it is less affected here.
+4. **Validation could not show it.** All five validation scenes are cities, so tuning never saw the failure.
+5. **Hypothesis, untested:** the 8 px filter and the raw-values difference score 0.275 and 0.331, so the baselines
+   may be strong partly because OSCD labels large, bright urban changes that a colour difference captures well.
+
+The remedies not yet tried (farmland in validation, supervised comparison, more training scenes) are listed in
+[`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
+
+### Case studies in the UAE
+
+Three places with a large, documented change, fetched as real Sentinel-2 pairs: the Expo 2020 site, the Al Dhafra
+solar plant and the Mohammed bin Rashid Al Maktoum Solar Park. There is no answer key for these, so they are shown
+and discussed, not scored.
+
+![Al Dhafra Solar PV: before, after, network marks, colour-difference marks](docs/img/v2/case_final_aldhafra_solar.jpg)
+
+*Al Dhafra Solar PV, Abu Dhabi, January 2020 and January 2024. Orange: marked by the improved network. Cyan: marked
+by the colour difference. Contains modified Copernicus Sentinel data.*
+
+Both methods find the solar plant and the Expo site. Both miss most of the new mirror field at the solar park, where
+the change is low in contrast. Write-up with sources: [`docs/CASE_STUDIES.md`](docs/CASE_STUDIES.md). A before/after
+slider is on the project page (`docs/case-studies.html`).
+
+### Reproduce the real-data results
+
+```bash
+pip install -e ".[geo,fetch,test,figures]"
+python scripts/fetch_benchmark.py                                           # OSCD, about 513 MB
+bash scripts/run_queue_v2.sh baseline:42 baseline:43 baseline:44 \
+    pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44                   # about 70 minutes on 2 CPU cores
+python scripts/evaluate_v2.py --config configs/v2/pair_dense_t01.json --seeds 42 43 44        # validation scenes only
+python scripts/run_case_studies.py --fetch                                  # UAE sites
+python scripts/render_v2_tables.py --check                                  # tables match the result files
+```
+
+`evaluate_v2.py` never opens a test file unless `--split test` is given, and it records every test pass in
+`docs/data/v2_test_ledger.json`.
 
 ## Architecture
 
@@ -163,6 +278,15 @@ python scripts/fetch_sentinel2.py \
 
 Without a mask you can still inspect the score maps, but IoU, F1 and AUROC are not computed.
 
+Two things to know when fetching, both found on the UAE case studies:
+
+- **Pairs that straddle January 2022.** Sentinel-2 images processed with baseline 04.00 or later store every value
+  1000 higher. The script removes that offset, so both dates share one scale. Before this fix such a pair looked
+  changed everywhere.
+- **Bright ground and the cloud mask.** `--limit` composites exclude pixels that Sentinel-2's scene classification
+  calls cloud or shadow. Over pale sand, bright roofs and mirror fields it is often wrong (31% of one Dubai image was
+  discarded). Pass `--no-scl` for such scenes and rely on `--cloud-max` and the median instead.
+
 To export the same inputs from Google Earth Engine instead, filter `COPERNICUS/S2_SR_HARMONIZED` by area, date and
 cloud cover, mask clouds, make one composite per window, reproject both to the same grid, and name the files with the
 scene key and window date.
@@ -193,30 +317,78 @@ rare.
   mismatch between the two did not hurt on the synthetic scenes, but training on shared-stretch pairs is untested.
 - **AdamW with cosine decay:** a stable default for contrastive training. It is not tuned for any particular biome.
 
+## v2: what was done, and what is next
+
+The work order was [`docs/V2_PLAN.md`](docs/V2_PLAN.md), followed by the improvement loop in
+[`docs/V2_MODEL_IMPROVEMENT.md`](docs/V2_MODEL_IMPROVEMENT.md).
+
+Done:
+
+- **Real-data test** on OSCD with a validation-fitted threshold and a ledger of test passes.
+- **Local case studies** on three UAE sites, with sources for each change.
+- **Better decision threshold.** A threshold fitted on validation scenes replaces per-scene Otsu for the benchmark.
+- **Six improvement experiments,** each with its hypothesis written down before the run.
+- **Two fixes to the Sentinel-2 fetch script** (see "Real satellite data").
+
+Not done yet:
+
+- **Fix the farmland failure.** Pretrain on more unlabelled pairs that include fields in different seasons, and
+  add a farmland scene to validation. That needs a fresh test set, because the current one has now been looked at.
+- **Harder synthetic test.** Add seasonal lighting shifts, clouds, small misregistration and sensor noise. On the
+  current synthetic scenes a colour difference scores perfectly.
+- **The untested experiments** listed at the end of [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
+- **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
+  easier to show.
+
+## Where this approach could beat labelled imagery
+
+None of this has been shown yet. The supervised comparison has not been run, and today the label-free network loses to
+a colour difference. These are the conditions under which the label-free approach has a real chance, each with a test
+that would confirm or reject it.
+
+1. **Scale of unlabelled data.** Change labels are scarce (OSCD has 24 pairs), but unlabelled Sentinel-2 is not. Pretraining
+   on thousands of pairs across climates and seasons is where a supervised model on 9 scenes cannot follow.
+   *Test:* plot score against number of pretraining pairs, against a U-Net trained on the same 9 labelled scenes.
+2. **Few labels, or none, in the target region.** A supervised model trained on cities can fail on a desert or
+   farmland site with no labels. A label-free model can be pretrained on the target region itself.
+   *Test:* train on OSCD cities, evaluate on the UAE sites with labels drawn by hand, against pretraining on UAE imagery.
+3. **Learning what not to call change.** The pair loss already helps. Pretraining with matched pairs across seasons,
+   haze and small misregistration could teach the network to ignore crops and lighting, the exact failure seen here.
+   *Test:* add farmland to validation, then check whether the three failing scenes recover.
+4. **Fine-tuning on a few labels.** Pretrained features plus a small head on 5 to 10 labelled scenes often beat training from
+   scratch on the same labels. *Test:* the same labelled scenes, pretrained versus random initialisation.
+5. **Label noise and annotator bias.** OSCD marks urban change only, so a supervised model learns that definition. A label-free
+   score ranks all change and could be thresholded for other uses. *Test:* this needs a benchmark with other change types.
+
+Until the supervised baseline exists, "better than labelled imagery" stays a hypothesis.
+
 ## Limitations
 
 This is a research baseline, not an operational product.
 
-- On held-out synthetic scenes it matches but does not beat a plain colour difference, and an untrained network does as
-  well (see Results). The benefit of pretraining is not shown.
-- It has not been evaluated on real labelled change data. Public benchmarks with trusted masks are the necessary next step.
+- On real data (OSCD test scenes) the improved network does not beat a plain colour difference overall, and the
+  original network is far below it. See "Results on real data (v2)".
+- It marks seasonal change in farmland as change. On three of ten test scenes it ranks pixels worse than guessing.
+- The real-data evaluation is small: ten test scenes and five validation scenes, all labelled for urban change only.
+- On synthetic scenes every method is near perfect, so those results say nothing about real accuracy.
+- The validation-fitted thresholds come from Level-1C imagery (OSCD). `fetch_sentinel2.py` downloads Level-2A. The
+  UAE case studies apply the thresholds across that gap and are not scored.
 - The model outputs a binary change mask. It does not identify the type of change.
 - Inputs must already be co-registered at pixel level. Misalignment produces false positives.
-- `sat_change.train` does not read manifests or splits. The held-out split is set up by `scripts/reproduce_results.py`.
-- `best.pt` is the checkpoint with the lowest training loss. There is no validation set, so it is not chosen on held-out data.
+- `sat_change.train` does not read manifests or splits. The benchmark split is enforced by the folder layout that
+  `scripts/fetch_benchmark.py` writes; the synthetic held-out split is set up by `scripts/reproduce_results.py`.
+- `best.pt` is the checkpoint with the lowest training loss. It is not chosen on held-out data.
 - Pretraining uses every image under the data root, including scenes you later evaluate on, unless you split them
-  as the reproduction script does.
+  as the benchmark and reproduction scripts do.
 
 Next steps, in order of value:
 
-1. Test on real labelled change data (for example, public building or deforestation masks). The synthetic scenes are
-   too easy to separate the methods.
-2. Check whether pretraining helps at all: sweep the number of scenes and epochs, and compare against the untrained
-   network on harder data.
+1. Pretrain on many more unlabelled Sentinel-2 pairs, including farmland in different seasons, and check whether the
+   farmland failure goes away.
+2. Build a larger and more varied validation and test set, so that a choice made on validation carries over.
 3. Compare against more baselines: NDVI/NDBI/NDWI differences, and a small supervised U-Net trained on the same scenes.
-4. Fix the over-marking: calibrate the threshold on a validation region instead of using Otsu, and report
-   precision-recall curves.
-5. Try training on shared-stretch before/after pairs, so training and scoring use the same scaling.
+4. Try the untested ideas in `docs/V2_EXPERIMENTS.md`: haze and misregistration augmentations, a learned head on the
+   feature difference, a wider encoder.
 
 ## Tests and lint
 
@@ -226,9 +398,10 @@ ruff check .
 python -m pytest -q
 ```
 
-CI runs both on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 40
-tests, including an end-to-end run on tiny synthetic data that finishes in a few seconds on a CPU, and checks that
-the project page builds, loads no scripts, and matches the committed results.
+CI runs both on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 73
+tests, including an end-to-end run on tiny synthetic data that finishes in a few seconds on a CPU, checks that
+the project page builds, loads no scripts, and matches the committed results, and checks that every v2 result table
+matches its result file and that no scene sits in two splits.
 
 ## Dashboard
 
@@ -240,10 +413,14 @@ get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally on
 ## Project layout
 
 ```text
-src/sat_change/     library: io, data, model, train, runtime, metrics, predict, evaluate
-scripts/            synthetic data, demo, Sentinel-2 fetch, held-out reproduction, example images, project page builder
+src/sat_change/     library: io, data, model, train, runtime, metrics, predict, evaluate,
+                    and for v2: benchmark (splits), protocol (thresholds, comparisons), baselines
+scripts/            synthetic data, demo, Sentinel-2 fetch, held-out reproduction, example images, project page builder,
+                    and for v2: fetch_benchmark, train_v2, run_queue_v2.sh, evaluate_v2, run_case_studies,
+                    make_v2_figures, render_v2_tables, summarize_experiments, build_case_studies_page
+configs/v2/         one JSON file per experiment configuration
 app.py              Streamlit dashboard
-docs/               static project page (GitHub Pages)
+docs/               project page, case-study slider page, v2 plan, results, experiment log and result files (docs/data/)
 tests/              unit tests and an end-to-end smoke test
 ```
 
