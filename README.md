@@ -2,13 +2,23 @@
 
 [![CI](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml)
 
-A research pipeline for comparing two co-registered Sentinel-2 images of the same area at different dates. It learns image features without change labels, then produces a dense change-score map and binary mask. It indicates **where** a change may have occurred, not **what** changed.
+**In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
+changed. Most systems like this need people to hand-label thousands of "this changed" examples. This one first
+learns what satellite images look like from **unlabelled** photos, then compares what its neural network "sees" in
+the two photos. It has only been tested on urban change (new buildings, roads, construction); other kinds of change
+such as deforestation or flooding have not been tested.
 
 **Project page (pictures, results, glossary):** https://inshal8717.github.io/Orbital-Change-Detection/
 
-> **Research status:** v2 was evaluated on real OSCD imagery. The improved model is better than v1, but it does not beat a simple colour-difference baseline overall (test F1 0.185 vs. 0.330 for raw colour difference). It also mistakes seasonal farmland changes for change of interest. Treat this as an experimental baseline, not an operational monitoring product.
+> **Status: a research project.** Tested on real data in v2 (OSCD, 24 Sentinel-2 scene pairs with change masks).
+> The original network loses clearly to a plain colour difference there. An improved version, trained on
+> before/after pairs without labels, is better than the colour difference on most city scenes but fails on
+> farmland, and **does not beat it overall** on the measure fixed in advance (test F1 0.185 against 0.270). On
+> synthetic scenes every method is near perfect, so those numbers only check that the pipeline runs and say nothing
+> about real-world accuracy. Every results section below is labelled **synthetic** or **real data**. Earlier figures
+> in this repository (AUROC 0.98) were measured on the training scenes and are withdrawn.
 
-## At a glance
+## What the project does and how to run it
 
 **Task.** Input: two co-registered Sentinel-2 images (bands B02, B03, B04, B08, 10 m) of one place at two dates.
 Output: a per-pixel change score map and a binary change mask. It says *where* something changed, not *what*.
@@ -189,21 +199,26 @@ distances from all three stages are resized to the input size and averaged.
 
 ## Quick start
 
-Install the project and run the synthetic smoke test:
+Requires Python 3.10 or newer. CPU is enough.
 
 ```bash
 pip install -e ".[geo,test,lint,dashboard]"
+
+# Smoke test: 2 epochs on 8 synthetic scenes, about a minute on CPU
 python scripts/demo.py --synthetic
-```
 
-To build the synthetic results and project page:
-
-```bash
+# Full held-out experiment and the project page data (a few minutes on CPU)
 python scripts/reproduce_results.py
-python scripts/build_site.py
+python scripts/build_site.py      # writes docs/index.html
+
+# Interactive dashboard at http://localhost:8501
+streamlit run app.py
 ```
 
-To run inference on your own pair, first train or obtain a checkpoint (checkpoints are not committed):
+Running `scripts/demo.py` on its own (without `--synthetic`) uses `data/real` when it holds image pairs and masks, and
+generates synthetic data otherwise.
+
+### Run change detection on your own pair
 
 ```bash
 python -m sat_change.predict \
@@ -212,51 +227,33 @@ python -m sat_change.predict \
   --output outputs/change.tif
 ```
 
-The command writes a score GeoTIFF, a binary mask named `change_mask.tif`, and a JSON summary. Use `--threshold` to supply a fixed threshold instead of Otsu.
+This writes the score map, a binary mask (`change_mask.tif`), and a JSON summary. Use `--threshold` to set a fixed
+threshold instead of Otsu.
 
-For an interactive local interface:
+## Data layout
 
-```bash
-streamlit run app.py
-```
-
-The dashboard accepts before/after `.npy` or GeoTIFF images, an optional mask, and a checkpoint from `outputs/`. It displays the inputs, score map, mask, threshold and changed fraction. With a ground-truth mask, it also reports IoU, F1, precision, recall and AUROC. GeoTIFFs with CRS metadata can be displayed geographically and downloaded. The dashboard is local; it is not hosted.
-
-## How it works
-
-1. **Self-supervised pretraining:** a small CNN learns from two augmented views of the same image patch using a SimCLR-style contrastive loss. No change labels are used.
-2. **v2 temporal loss:** an additional label-free loss compares the same location across two dates, encouraging features to ignore some irrelevant temporal differences.
-3. **Dense comparison:** both dates pass through the same encoder. Cosine distances between feature maps at three scales are resized to the input resolution and averaged.
-4. **Mask generation:** a threshold converts scores into a binary mask. Otsu is available for label-free inference; the OSCD benchmark uses a threshold fitted on validation scenes.
-
-The encoder is fully convolutional, with a stem and three stride-2 stages of widths `32 → 64 → 128 → 256`. Inference uses overlapping tiles to limit memory per forward pass, although both input scenes are loaded in full.
-
-## Data and input requirements
-
-Images may be `.npy`, `.tif` or `.tiff`, stored as `C × H × W`. Sentinel-2 L2A surface reflectance bands B02, B03, B04 and B08 at 10 m are expected; reflectance may be in `0..1` or Sentinel integer scale `0..10000`.
-
-Images with the same scene key and different dates form a pair. The scene key is the filename with its trailing date removed; the earliest and latest acquisitions are used as before/after. Files in a `masks/` directory are ground-truth masks, not imagery.
-
-Example:
+Imagery is `C × H × W`, as `.npy` or `.tif`/`.tiff`. Images with the same scene key and different dates form a pair.
+The scene key is the filename with its trailing date removed. Within a scene, the earliest and latest acquisitions form
+the before/after pair. Anything inside a `masks/` folder is ground truth and is never used as imagery.
 
 ```text
 data/real/
   vegas/
-    images/
-      vegas_2023-03-31.tif
-      vegas_2023-09-07.tif
-    masks/
-      vegas.tif  # optional evaluation mask
+    images/vegas_2023-03-31.tif
+    images/vegas_2023-09-07.tif
+    masks/vegas.tif        # optional, for evaluation
 ```
 
-**Images must already be co-registered at pixel level.** Misalignment can create false change scores.
+Sentinel-2 L2A bands `B02, B03, B04, B08` at 10 m are the expected inputs. Reflectance can be `0..1` or Sentinel's
+integer scale (`0..10000`).
 
-## Fetch real Sentinel-2 imagery
+## Real satellite data
 
-The fetch script downloads Sentinel-2 L2A surface reflectance from Microsoft Planetary Computer without an account or API key, then co-registers both dates to a common 10 m UTM grid.
+`scripts/fetch_sentinel2.py` downloads Sentinel-2 L2A surface reflectance from Microsoft Planetary Computer. It needs
+no account or API key, and it co-registers both dates onto one 10 m UTM grid. Install the extras first with
+`pip install -e ".[fetch]"`.
 
 ```bash
-pip install -e ".[fetch]"
 python scripts/fetch_sentinel2.py \
   --center=-115.2,36.1 \
   --size 6 \
@@ -265,53 +262,75 @@ python scripts/fetch_sentinel2.py \
   --scene vegas \
   --output data/real \
   --cloud-max 25 \
-  --limit 3
+  --limit 3 \
+  --mask path/to/change_mask.tif
 ```
 
-Options: `--center` is `lon,lat`; `--size` is the AOI side length in km; `--before` and `--after` are ISO date windows; `--scene` sets the filename key; `--cloud-max` filters candidate scenes by scene-level cloud cover; and `--limit` controls how many acquisitions are median-composited per window. The script excludes cloud, shadow and nodata pixels using the Sentinel scene classification mask. Add `--mask path/to/change_mask.tif` to provide an optional ground-truth mask.
+| Option | Meaning |
+| --- | --- |
+| `--center` | AOI centre as `lon,lat`. Use the `=` form for negative longitudes. |
+| `--size` | AOI side length in km. |
+| `--before`, `--after` | Acquisition windows as ISO date ranges. |
+| `--scene` | Scene key used in all output filenames. |
+| `--cloud-max` | Maximum scene-level cloud cover for candidate acquisitions. |
+| `--limit` | Acquisitions to median-composite per window. Clouds, shadows and nodata are excluded (SCL mask). |
+| `--mask` | Optional ground-truth change mask (GeoTIFF), written for evaluation. |
 
-Without a mask, score maps can be inspected, but F1, IoU and AUROC cannot be calculated.
+Without a mask you can still inspect the score maps, but IoU, F1 and AUROC are not computed.
 
-Fetching notes:
-- Sentinel-2 processing baseline 04.00 (January 2022) introduced a 1000-value offset for some data. The script removes it so dates share a scale.
-- Scene classification can incorrectly mask bright sand, roofs and solar mirrors. If this affects a scene, try `--no-scl`; inspect the result because cloud and shadow filtering will then be less strict.
-- For Google Earth Engine, use `COPERNICUS/S2_SR_HARMONIZED`, create one composite per date window, mask clouds, and export both dates to the same grid.
+Two things to know when fetching, both found on the UAE case studies:
 
-## Results
+- **Pairs that straddle January 2022.** Sentinel-2 images processed with baseline 04.00 or later store every value
+  1000 higher. The script removes that offset, so both dates share one scale. Before this fix such a pair looked
+  changed everywhere.
+- **Bright ground and the cloud mask.** `--limit` composites exclude pixels that Sentinel-2's scene classification
+  calls cloud or shadow. Over pale sand, bright roofs and mirror fields it is often wrong (31% of one Dubai image was
+  discarded). Pass `--no-scl` for such scenes and rely on `--cloud-max` and the median instead.
 
-### Real data: OSCD v2
+To export the same inputs from Google Earth Engine instead, filter `COPERNICUS/S2_SR_HARMONIZED` by area, date and
+cloud cover, mask clouds, make one composite per window, reproject both to the same grid, and name the files with the
+scene key and window date.
 
-The real benchmark uses 24 OSCD Sentinel-2 scene pairs with change masks, split by scene into 9 training, 5 validation and 10 test scenes. Thresholds are fitted on validation scenes; the test set is evaluated once per configuration. Network results are averaged over three seeds. Pooled test metrics count all test pixels together, as specified before testing.
+## Methodology
 
-| Method | AUROC | PR-AUC | F1 | IoU | Precision | Recall |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| v1 network | 0.628 ± 0.005 | 0.075 ± 0.002 | 0.127 ± 0.003 | 0.068 ± 0.002 | 0.079 ± 0.003 | 0.330 ± 0.062 |
-| Improved v2 network | 0.785 ± 0.007 | 0.111 ± 0.004 | 0.185 ± 0.004 | 0.102 ± 0.002 | 0.125 ± 0.004 | 0.355 ± 0.002 |
-| Improved scoring, untrained network | 0.694 ± 0.003 | 0.085 ± 0.003 | 0.155 ± 0.004 | 0.084 ± 0.002 | 0.092 ± 0.003 | 0.503 ± 0.021 |
-| Colour difference, shared stretch | 0.738 | 0.214 | 0.270 | 0.156 | 0.261 | 0.278 |
-| Colour difference, raw values | 0.760 | 0.291 | 0.330 | 0.197 | 0.442 | 0.263 |
+Two augmented views of the same patch are positives. All other samples in the batch are negatives. Pretraining never
+sees before/after pairs, so it learns from single images. Augmentations are flips, rotations, mild gain and bias
+jitter, noise and blur, which keep spatial structure. At inference, the two dates are scaled with one shared stretch,
+their features are compared with cosine distance at three scales. The scales are upsampled and averaged, and Otsu thresholding gives a
+label-free mask.
 
-**Interpretation:** v2 improves substantially over v1 and has higher AUROC than the colour-difference baselines, but its final pooled mask F1 is lower. It has higher mean per-scene F1 than the raw baseline (0.273 vs. 0.241) and wins on 5–6 of 10 test scenes, but seasonal crop changes in three farmland scenes drive the pooled result down. All five validation scenes were urban, so validation did not reveal this failure.
+**Evaluation caveats:** the held-out split is by scene, not by patch, which avoids spatial leakage. Each scene's
+threshold is chosen by Otsu on that scene's own scores, so no label is used. Thresholds fitted on a separate validation
+region would be more honest for deployment. Report precision-recall curves as well as F1, because changed pixels are
+rare.
 
-The v2 improvement came from dropping the coarsest feature scale, adding the label-free temporal pair loss, and lowering contrastive temperature. The model still responds to seasonal, lighting and crop differences that are not the target of OSCD's urban-change labels.
+## Engineering trade-offs
 
-### Synthetic data (pipeline check only)
+- **Small CNN instead of a large pretrained backbone:** it trains on a CPU and keeps dense feature stages. A larger
+  model might transfer better, at the cost of compute and pretrained-weight assumptions.
+- **Self-supervised instead of supervised:** no annotation is needed. The price is a threshold-sensitive anomaly score,
+  not a calibrated class probability.
+- **Tiled inference with overlap:** the network runs tile by tile, which bounds memory per forward pass. Both input
+  scenes are still loaded in full, and overlap adds runtime.
+- **Shared stretch at inference, per-image stretch in training:** pretraining sees single photos, so each is
+  stretched on its own. Scoring a pair uses one stretch for both dates, which is what fixed the original failure. The
+  mismatch between the two did not hurt on the synthetic scenes, but training on shared-stretch pairs is untested.
+- **AdamW with cosine decay:** a stable default for contrastive training. It is not tuned for any particular biome.
 
-Synthetic scenes have simple, distinct changed regions and mild noise. They are useful for checking that the pipeline runs, not for estimating real-world accuracy.
+## v2: what was done, and what is next
 
-| Method | AUROC | F1 | IoU | Precision | Recall |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Trained network, shared stretch | 0.999 | 0.739 | 0.588 | 0.588 | 1.000 |
-| Trained network, old per-photo stretch | 0.491 | 0.181 | 0.101 | 0.103 | 0.798 |
-| Same network, random weights | 0.998 | 0.875 | 0.780 | 0.825 | 0.944 |
-| Colour difference, shared stretch | 1.000 | 0.999 | 0.999 | 0.999 | 1.000 |
-| Colour difference, raw values | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+The work order was [`docs/V2_PLAN.md`](docs/V2_PLAN.md), followed by the improvement loop in
+[`docs/V2_MODEL_IMPROVEMENT.md`](docs/V2_MODEL_IMPROVEMENT.md).
 
-A key fix was to normalize both dates with one shared brightness stretch. Per-photo stretching shifted the two images independently and caused widespread false change; shared stretching improved the same trained network's AUROC from 0.491 to 0.999 without retraining. The synthetic results also show that pretraining has not been demonstrated to help: random weights score very highly, and colour difference is stronger.
+Done:
 
-Metric note: AUROC measures ranking of changed pixels above unchanged pixels; F1 and IoU measure the resulting binary mask. Since changed pixels are rare, PR-AUC and precision-recall are important alongside AUROC.
+- **Real-data test** on OSCD with a validation-fitted threshold and a ledger of test passes.
+- **Local case studies** on three UAE sites, with sources for each change.
+- **Better decision threshold.** A threshold fitted on validation scenes replaces per-scene Otsu for the benchmark.
+- **Six improvement experiments,** each with its hypothesis written down before the run.
+- **Two fixes to the Sentinel-2 fetch script** (see "Real satellite data").
 
-## UAE case studies
+Not done yet:
 
 - **Fix the farmland failure.** Pretrain on more unlabelled pairs that include fields in different seasons, and
   add a farmland scene to validation. That needs a fresh test set, because the current one has now been looked at.
@@ -323,32 +342,46 @@ Metric note: AUROC measures ranking of changed pixels above unchanged pixels; F1
 - **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
   easier to show.
 
-![Al Dhafra Solar PV: before, after, network marks and colour-difference marks](docs/img/v2/case_final_aldhafra_solar.jpg)
+## Where this approach could beat labelled imagery
 
-*Al Dhafra Solar PV, Abu Dhabi, January 2020 and January 2024. Orange marks the improved network; cyan marks colour difference. Contains modified Copernicus Sentinel data.*
+None of this has been shown yet. The supervised comparison has not been run, and today the label-free network loses to
+a colour difference. These are the conditions under which the label-free approach has a real chance, each with a test
+that would confirm or reject it.
 
-Both methods identify the solar plant and Expo site, but both miss much of the low-contrast mirror field at the solar park. Sources and discussion are in [Case studies](docs/CASE_STUDIES.md); the before/after slider is on the [project page](https://inshal8717.github.io/self-supervised-satellite-change-detection-train/).
+1. **Scale of unlabelled data.** Change labels are scarce (OSCD has 24 pairs), but unlabelled Sentinel-2 is not. Pretraining
+   on thousands of pairs across climates and seasons is where a supervised model on 9 scenes cannot follow.
+   *Test:* plot score against number of pretraining pairs, against a U-Net trained on the same 9 labelled scenes.
+2. **Few labels, or none, in the target region.** A supervised model trained on cities can fail on a desert or
+   farmland site with no labels. A label-free model can be pretrained on the target region itself.
+   *Test:* train on OSCD cities, evaluate on the UAE sites with labels drawn by hand, against pretraining on UAE imagery.
+3. **Learning what not to call change.** The pair loss already helps. Pretraining with matched pairs across seasons,
+   haze and small misregistration could teach the network to ignore crops and lighting, the exact failure seen here.
+   *Test:* add farmland to validation, then check whether the three failing scenes recover.
+4. **Fine-tuning on a few labels.** Pretrained features plus a small head on 5 to 10 labelled scenes often beat training from
+   scratch on the same labels. *Test:* the same labelled scenes, pretrained versus random initialisation.
+5. **Label noise and annotator bias.** OSCD marks urban change only, so a supervised model learns that definition. A label-free
+   score ranks all change and could be thresholded for other uses. *Test:* this needs a benchmark with other change types.
 
-## Reproduce the v2 benchmark
+Until the supervised baseline exists, "better than labelled imagery" stays a hypothesis.
 
-```bash
-pip install -e ".[geo,fetch,test,figures]"
-python scripts/fetch_benchmark.py                 # OSCD, about 513 MB
-bash scripts/run_queue_v2.sh baseline:42 baseline:43 baseline:44 \
-  pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44 # about 70 min on 2 CPU cores
-python scripts/evaluate_v2.py --config configs/v2/pair_dense_t01.json --seeds 42 43 44
-python scripts/render_v2_tables.py --check
-```
+## Limitations
 
-The evaluation command defaults to validation; use `--split test` only to run the test split. Test passes are recorded in `docs/data/v2_test_ledger.json`. To fetch and render the UAE examples, run `python scripts/run_case_studies.py --fetch`.
+This is a research baseline, not an operational product.
 
-Detailed per-scene results, experiment history and the improvement plan:
-- [v2 results](docs/V2_RESULTS.md)
-- [v2 experiment log](docs/V2_EXPERIMENTS.md)
-- [v2 improvement summary](docs/V2_IMPROVEMENT_SUMMARY.md)
-- [v2 plan](docs/V2_PLAN.md)
-- [model improvement loop](docs/V2_MODEL_IMPROVEMENT.md)
-- [data sources](docs/DATA_SOURCES.md)
+- On real data (OSCD test scenes) the improved network does not beat a plain colour difference overall, and the
+  original network is far below it. See "Results on real data (v2)".
+- It marks seasonal change in farmland as change. On three of ten test scenes it ranks pixels worse than guessing.
+- The real-data evaluation is small: ten test scenes and five validation scenes, all labelled for urban change only.
+- On synthetic scenes every method is near perfect, so those results say nothing about real accuracy.
+- The validation-fitted thresholds come from Level-1C imagery (OSCD). `fetch_sentinel2.py` downloads Level-2A. The
+  UAE case studies apply the thresholds across that gap and are not scored.
+- The model outputs a binary change mask. It does not identify the type of change.
+- Inputs must already be co-registered at pixel level. Misalignment produces false positives.
+- `sat_change.train` does not read manifests or splits. The benchmark split is enforced by the folder layout that
+  `scripts/fetch_benchmark.py` writes; the synthetic held-out split is set up by `scripts/reproduce_results.py`.
+- `best.pt` is the checkpoint with the lowest training loss. It is not chosen on held-out data.
+- Pretraining uses every image under the data root, including scenes you later evaluate on, unless you split them
+  as the benchmark and reproduction scripts do.
 
 ## Tests and lint
 
@@ -358,19 +391,32 @@ ruff check .
 python -m pytest -q
 ```
 
-CI runs lint and tests on Python 3.10 and 3.12. The test suite contains 73 tests, including a CPU end-to-end smoke test, project-page build checks, result-table consistency checks and split-leakage checks.
+CI runs both on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 73
+tests, including an end-to-end run on tiny synthetic data that finishes in a few seconds on a CPU, checks that
+the project page builds, loads no scripts, and matches the committed results, and checks that every v2 result table
+matches its result file and that no scene sits in two splits.
 
-## Project structure
+## Dashboard
+
+`streamlit run app.py` lets you choose a checkpoint from `outputs/`, upload a before/after pair (`.npy` or GeoTIFF),
+and optionally upload a mask. It shows the inputs, the dense change heatmap, the binary mask, the threshold and the
+changed fraction. With a mask, it also shows IoU, F1, precision, recall and AUROC. GeoTIFF inputs with CRS metadata
+get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally only, and is not hosted.
+
+## Project layout
 
 ```text
-src/sat_change/   library: data, I/O, model, training, inference, metrics and v2 benchmark utilities
-scripts/          synthetic data, demos, Sentinel-2 fetch, benchmark, experiments and site generation
-configs/v2/       experiment configurations
-app.py            local Streamlit dashboard
-docs/             project page, results, experiment log, case studies and data files
-tests/            unit and end-to-end tests
+src/sat_change/     library: io, data, model, train, runtime, metrics, predict, evaluate,
+                    and for v2: benchmark (splits), protocol (thresholds, comparisons), baselines
+scripts/            synthetic data, demo, Sentinel-2 fetch, held-out reproduction, example images, project page builder,
+                    and for v2: fetch_benchmark, train_v2, run_queue_v2.sh, evaluate_v2, run_case_studies,
+                    make_v2_figures, render_v2_tables, summarize_experiments, build_case_studies_page
+configs/v2/         one JSON file per experiment configuration
+app.py              Streamlit dashboard
+docs/               project page, case-study slider page, v2 plan, results, experiment log and result files (docs/data/)
+tests/              unit tests and an end-to-end smoke test
 ```
 
 ## License
 
-See [LICENSE](LICENSE).
+See `LICENSE`.
