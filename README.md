@@ -1,6 +1,6 @@
 # Self-Supervised Satellite Change Detection
 
-[![CI](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/self-supervised-satellite-change-detection-train/actions/workflows/ci.yml)
+[![CI](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml)
 
 **In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
 changed. Most systems like this need people to hand-label thousands of "this changed" examples. This one first
@@ -8,7 +8,7 @@ learns what satellite images look like from **unlabelled** photos, then compares
 the two photos. It has only been tested on urban change (new buildings, roads, construction); other kinds of change
 such as deforestation or flooding have not been tested.
 
-**Project page (pictures, results, glossary):** https://inshal8717.github.io/self-supervised-satellite-change-detection-train/
+**Project page (pictures, results, glossary):** https://inshal8717.github.io/Orbital-Change-Detection/
 
 > **Status: a research project.** Tested on real data in v2 (OSCD, 24 Sentinel-2 scene pairs with change masks).
 > The original network loses clearly to a plain colour difference there. An improved version, trained on
@@ -105,7 +105,7 @@ F1 and the other map metrics below count all test pixels together. This was the 
 <!-- v2:test_combined file=v2_results_final.json base=v2_results.json -->
 | Method | AUROC | PR-AUC | F1 | IoU | Precision | Recall |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| v1 network, as it was (Part A) | 0.628 ± 0.005 | 0.075 ± 0.002 | 0.127 ± 0.003 | 0.068 ± 0.002 | 0.079 ± 0.003 | 0.330 ± 0.062 |
+| v1 network, as originally built | 0.628 ± 0.005 | 0.075 ± 0.002 | 0.127 ± 0.003 | 0.068 ± 0.002 | 0.079 ± 0.003 | 0.330 ± 0.062 |
 | Improved network (after the loop) | 0.785 ± 0.007 | 0.111 ± 0.004 | 0.185 ± 0.004 | 0.102 ± 0.002 | 0.125 ± 0.004 | 0.355 ± 0.002 |
 | Improved scoring, untrained network | 0.694 ± 0.003 | 0.085 ± 0.003 | 0.155 ± 0.004 | 0.084 ± 0.002 | 0.092 ± 0.003 | 0.503 ± 0.021 |
 | Colour difference, shared stretch | 0.738 | 0.214 | 0.270 | 0.156 | 0.261 | 0.278 |
@@ -336,6 +336,8 @@ Not done yet:
   add a farmland scene to validation. That needs a fresh test set, because the current one has now been looked at.
 - **Harder synthetic test.** Add seasonal lighting shifts, clouds, small misregistration and sensor noise. On the
   current synthetic scenes a colour difference scores perfectly.
+- **More baselines and a bigger evaluation.** Add NDVI/NDBI/NDWI differences and a small supervised U-Net trained on
+  the same scenes, and build a larger, more varied validation and test set.
 - **The untested experiments** listed at the end of [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
 - **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
   easier to show.
@@ -380,15 +382,6 @@ This is a research baseline, not an operational product.
 - `best.pt` is the checkpoint with the lowest training loss. It is not chosen on held-out data.
 - Pretraining uses every image under the data root, including scenes you later evaluate on, unless you split them
   as the benchmark and reproduction scripts do.
-
-Next steps, in order of value:
-
-1. Pretrain on many more unlabelled Sentinel-2 pairs, including farmland in different seasons, and check whether the
-   farmland failure goes away.
-2. Build a larger and more varied validation and test set, so that a choice made on validation carries over.
-3. Compare against more baselines: NDVI/NDBI/NDWI differences, and a small supervised U-Net trained on the same scenes.
-4. Try the untested ideas in `docs/V2_EXPERIMENTS.md`: haze and misregistration augmentations, a learned head on the
-   feature difference, a wider encoder.
 
 ## Tests and lint
 
