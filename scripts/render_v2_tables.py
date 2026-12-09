@@ -71,7 +71,7 @@ def test_main(data: dict, **_) -> str:
 def test_combined(data: dict, base: str, **_) -> str:
     """The v1 network (from the ``base`` result file) beside the improved one and the references."""
     rows = []
-    sources = [("v1 network, as it was (Part A)", load(base)["test"]["headline"]["trained"]),
+    sources = [("v1 network, as originally built", load(base)["test"]["headline"]["trained"]),
                ("Improved network (after the loop)", data["test"]["headline"]["trained"]),
                ("Improved scoring, untrained network", data["test"]["headline"]["untrained"]),
                (LABELS["diff_shared"], data["test"]["headline"]["diff_shared"]),
