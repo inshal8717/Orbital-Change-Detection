@@ -1,10 +1,9 @@
-"""Tests for the Sentinel-2 composite logic in scripts/fetch_sentinel2.py.
+"""Tests for the Sentinel-2 composite logic in sat_change/fetch/sentinel2.py.
 
 These build tiny local GeoTIFFs and pass an identity ``sign`` function, so no
 network access is needed.
 """
 
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,9 +13,7 @@ import pytest
 rasterio = pytest.importorskip("rasterio")
 from rasterio.transform import from_origin  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-import fetch_sentinel2 as fetch  # noqa: E402
+from sat_change.fetch import sentinel2 as fetch
 
 CRS = 32611
 TRANSFORM = from_origin(500000, 4000000, 10, 10)

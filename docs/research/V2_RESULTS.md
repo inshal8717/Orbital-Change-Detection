@@ -5,21 +5,21 @@ worse, and pretraining does not help it: on the test scenes the same network wit
 higher. Section 6 below reports what changed after the model-improvement loop.
 
 Every number in a table on this page is generated from a result file in `docs/data/` by
-`scripts/render_v2_tables.py`. A test fails if a table and its file disagree.
+`scripts/render_tables.py`. A test fails if a table and its file disagree.
 
 ## 1. What was tested
 
 - **Data.** OSCD: 24 registered Sentinel-2 pairs with hand-drawn masks of urban change. Source, licence and bands are
   in [`DATA_SOURCES.md`](DATA_SOURCES.md).
-- **Split, by scene** ([`data/splits_v2.json`](data/splits_v2.json)). 9 train scenes for pretraining (imagery only),
+- **Split, by scene** ([`data/splits_v2.json`](../data/splits_v2.json)). 9 train scenes for pretraining (imagery only),
   5 validation scenes for choosing thresholds, and OSCD's 10 official test scenes.
-- **Methods.** The v1 pipeline unchanged (`configs/v2/baseline.json`): a small CNN pretrained with a contrastive
+- **Methods.** The v1 pipeline unchanged (`configs/baseline.json`): a small CNN pretrained with a contrastive
   loss on single images, then cosine distance between before and after features at three scales. It is compared with
   the same network with random weights, and with two colour differences that use no network.
 - **Seeds.** Three for each network (42, 43, 44). Tables show the mean ± standard deviation over seeds. The colour
   differences have no randomness.
 - **Test passes.** The test scenes were scored once for this configuration. Every test pass is recorded in
-  [`data/v2_test_ledger.json`](data/v2_test_ledger.json), and the script refuses a second pass without a stated reason.
+  [`data/v2_test_ledger.json`](../data/v2_test_ledger.json), and the script refuses a second pass without a stated reason.
 
 How to read the columns: AUROC and PR-AUC measure how well a method ranks changed pixels above unchanged ones, before
 any cut-off. PR-AUC is the stricter of the two when changed pixels are rare, as here (about 5% of test pixels). F1,
@@ -50,7 +50,7 @@ The same results averaged per scene instead of per pixel (each scene counts once
 | Colour difference, raw values | 0.735 | 0.254 | 0.220 | 0.137 | 0.398 | 0.204 |
 <!-- /v2 -->
 
-![Precision-recall curves on the test scenes](img/v2/pr_curves_test.png)
+![Precision-recall curves on the test scenes](../img/v2/pr_curves_test.png)
 
 *Precision-recall curves, all test pixels pooled. Higher is better. Faint lines are the other two seeds.*
 
@@ -146,18 +146,18 @@ A result that flips between two sets of scenes is not evidence of a benefit.
    shadows, bluish) and the second from late August. The network marks most of the city. The colour difference is
    noisy here too but marks far less.
 
-   ![bercy, validation scene](img/v2/baseline_val_bercy.jpg)
+   ![bercy, validation scene](../img/v2/baseline_val_bercy.jpg)
 
 2. **The score scale drifts between scenes, so one threshold misfires.** In `abudhabi` the threshold fitted across
    all validation scenes is too high for this scene, and the network misses most of the real construction (blue).
 
-   ![abudhabi, validation scene](img/v2/baseline_val_abudhabi.jpg)
+   ![abudhabi, validation scene](../img/v2/baseline_val_abudhabi.jpg)
 
 3. **Clouds and their shadows are marked as change.** In `paris` the second image contains two clouds and a cloud
    shadow. Both methods mark them. The network marks them as large solid blobs, which swamp the 0.3% of pixels that
    really changed.
 
-   ![paris, validation scene](img/v2/baseline_val_paris.jpg)
+   ![paris, validation scene](../img/v2/baseline_val_paris.jpg)
 
 On the test scenes the same weakness shows in the numbers: for `norcia`, `saclay_w` and `valencia` the trained
 network's AUROC is between 0.20 and 0.39, which is worse than guessing. Its scores are highest where nothing in the mask
@@ -180,7 +180,7 @@ scenes only ([`V2_EXPERIMENTS.md`](V2_EXPERIMENTS.md) has every experiment):
    network to describe each position the same way on both dates. It uses no labels.
 3. The contrastive temperature was lowered from 0.2 to 0.1.
 
-The final configuration (`configs/v2/pair_dense_t01.json`) was frozen in a commit, and then scored on the test scenes
+The final configuration (`configs/pair_dense_t01.json`) was frozen in a commit, and then scored on the test scenes
 once.
 
 **Short answer.** The improved network is clearly better than the v1 network on every measure. Against the colour
@@ -213,7 +213,7 @@ three scenes with farmland, and its false marks there are enough to decide the p
 
 ("Trained network" in this table and the ones below is the improved network.)
 
-![Precision-recall curves on the test scenes, improved network](img/v2/pr_curves_test_final.png)
+![Precision-recall curves on the test scenes, improved network](../img/v2/pr_curves_test_final.png)
 
 ### Improved network against the references, scene by scene
 
@@ -260,13 +260,13 @@ three scenes with farmland, and its false marks there are enough to decide the p
   those scenes. Pooled metrics count pixels, so those false marks pull precision down for the whole test set
   (0.125).
 
-![saclay_w, test scene, improved network](img/v2/final_test_saclay_w.jpg)
+![saclay_w, test scene, improved network](../img/v2/final_test_saclay_w.jpg)
 
 *`saclay_w`: mid-March against late August. The fields changed with the crop cycle. OSCD labels only urban change, so
 none of that counts, and the network marks most of the farmland. The colour difference marks fields too, but fewer.
 `norcia` and `valencia` fail the same way: a town surrounded by fields, photographed in summer and in autumn.*
 
-![chongqing, test scene, improved network](img/v2/final_test_chongqing.jpg)
+![chongqing, test scene, improved network](../img/v2/final_test_chongqing.jpg)
 
 *`chongqing`: the kind of scene where the network is better. Its F1 is twice the colour difference's (0.44 against
 0.22). It finds much more of the real construction, at the cost of some false marks.*
@@ -277,7 +277,7 @@ none of that counts, and the network marks most of the farmland. The colour diff
   only 14 scenes.
 - **A stronger simple baseline.** Removing marked groups smaller than 8 pixels helps the colour difference on
   validation (Experiment 5). On the test scenes it gives 0.275 (shared stretch) and 0.331 (raw values) pooled F1,
-  recorded in [`data/v2_results_final_post8.json`](data/v2_results_final_post8.json). The network does not gain from
+  recorded in [`data/v2_results_final_post8.json`](../data/v2_results_final_post8.json). The network does not gain from
   the filter (0.184).
 
 ### Verdict
@@ -287,7 +287,7 @@ in advance.** It beats it on per-scene averages and on most individual scenes, a
 The honest summary is "better than a colour difference on urban scenes, much worse on farmland, and not better
 overall".
 
-Test passes: three in total, all listed in [`data/v2_test_ledger.json`](data/v2_test_ledger.json): the v1 baseline
+Test passes: three in total, all listed in [`data/v2_test_ledger.json`](../data/v2_test_ledger.json): the v1 baseline
 (Part A), the final configuration, and the final configuration with the 8-pixel filter (run to get the filtered
 colour-difference references).
 
@@ -296,20 +296,20 @@ colour-difference references).
 ```bash
 pip install -e ".[geo,test,figures]"
 python scripts/fetch_benchmark.py                                   # download OSCD, about 513 MB
-for seed in 42 43 44; do python scripts/train_v2.py --config configs/v2/baseline.json --seed $seed; done
-python scripts/evaluate_v2.py --config configs/v2/baseline.json --seeds 42 43 44               # validation only
-python scripts/evaluate_v2.py --config configs/v2/baseline.json --seeds 42 43 44 --split test \
+for seed in 42 43 44; do python scripts/train_experiment.py --config configs/baseline.json --seed $seed; done
+python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44               # validation only
+python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44 --split test \
     --rerun-reason "reproducing the published numbers"
-python scripts/make_v2_figures.py pr
-python scripts/make_v2_figures.py panels --config configs/v2/baseline.json \
+python scripts/make_figures.py pr
+python scripts/make_figures.py panels --config configs/baseline.json \
     --results docs/data/v2_experiments/baseline.json --split val --prefix baseline_
-python scripts/render_v2_tables.py
+python scripts/render_tables.py
 ```
 
 Training takes about 8 minutes per seed on a 2-core CPU. Checkpoints go to `outputs/v2/runs/`, which is not in git.
 
-The improved network (section 6) is reproduced the same way with `configs/v2/pair_dense_t01.json` (about 15 minutes
-per seed) and `--output docs/data/v2_results_final.json` on the test pass. `bash scripts/run_queue_v2.sh
+The improved network (section 6) is reproduced the same way with `configs/pair_dense_t01.json` (about 15 minutes
+per seed) and `--output docs/data/v2_results_final.json` on the test pass. `bash scripts/run_queue.sh
 pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44` trains the three seeds and can be re-run after an interruption:
 a resumed run gives the same weights as an uninterrupted one.
 
@@ -321,10 +321,10 @@ On a fresh clone of the `v2` branch, with only the three OSCD archives copied in
 - `python scripts/reproduce_results.py` ran. The synthetic results match the committed ones to seven decimal
   places; the README's synthetic table is unchanged.
 - `python scripts/fetch_benchmark.py` rebuilt the benchmark folders and left the split file unchanged.
-- Retraining `configs/v2/baseline.json` with seed 42 gave the same final loss (1.21916), and
-  `scripts/evaluate_v2.py` gave validation scores identical to the committed ones for all four methods. Training is
+- Retraining `configs/baseline.json` with seed 42 gave the same final loss (1.21916), and
+  `scripts/evaluate_experiment.py` gave validation scores identical to the committed ones for all four methods. Training is
   deterministic on this machine. A different CPU or PyTorch version may differ in the last digits.
-- `python scripts/render_v2_tables.py --check` passed, and no tracked file is over 5 MB.
+- `python scripts/render_tables.py --check` passed, and no tracked file is over 5 MB.
 
 Not re-run on the fresh clone: the two pair-trained configurations (15 minutes per seed) and the test passes, which
 are limited to one per configuration.

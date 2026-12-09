@@ -40,7 +40,7 @@ Output: a per-pixel change score map and a binary change mask. It says *where* s
 | Reproduce the real-data results | see "Reproduce the real-data results" below | ~70 min |
 | Interactive dashboard | `streamlit run app.py` | - |
 
-A checkpoint is needed for your own pair. Train one with `scripts/demo.py` or `scripts/train_v2.py`; checkpoints are not
+A checkpoint is needed for your own pair. Train one with `scripts/demo.py` or `scripts/train_experiment.py`; checkpoints are not
 stored in the repository. Details are under "Quick start" and "Real satellite data".
 
 **Result in one line:** on real data the improved network beats the old one but not a plain colour difference
@@ -97,7 +97,7 @@ These numbers check that the pipeline runs and show how the methods compare. The
 ## Results on real data (v2): OSCD, real Sentinel-2 imagery
 
 The synthetic scenes above are too easy to separate the methods, so v2 tests on real imagery: the
-[OSCD benchmark](docs/DATA_SOURCES.md), split by scene into 9 train, 5 validation and 10 test scenes. Thresholds are
+[OSCD benchmark](docs/research/DATA_SOURCES.md), split by scene into 9 train, 5 validation and 10 test scenes. Thresholds are
 fitted on the validation scenes and the test scenes are scored once per configuration. Three seeds per network.
 
 F1 and the other map metrics below count all test pixels together. This was the measure fixed before testing.
@@ -125,9 +125,9 @@ What this shows:
 4. **Validation did not warn about this.** On the five validation scenes, all of them cities, the improved network
    was ahead (0.292 against 0.224).
 
-Details, per-scene tables and failure examples: [`docs/V2_RESULTS.md`](docs/V2_RESULTS.md). Every experiment, kept
-or discarded: [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md). Summary of the improvement loop:
-[`docs/V2_IMPROVEMENT_SUMMARY.md`](docs/V2_IMPROVEMENT_SUMMARY.md).
+Details, per-scene tables and failure examples: [`docs/research/V2_RESULTS.md`](docs/research/V2_RESULTS.md). Every experiment, kept
+or discarded: [`docs/research/V2_EXPERIMENTS.md`](docs/research/V2_EXPERIMENTS.md). Summary of the improvement loop:
+[`docs/research/V2_IMPROVEMENT_SUMMARY.md`](docs/research/V2_IMPROVEMENT_SUMMARY.md).
 
 ### Why the trained model underperforms the simple baselines
 
@@ -145,7 +145,7 @@ These are the causes the experiments support, plus one that is a hypothesis.
    may be strong partly because OSCD labels large, bright urban changes that a colour difference captures well.
 
 The remedies not yet tried (farmland in validation, supervised comparison, more training scenes) are listed in
-[`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
+[`docs/research/V2_EXPERIMENTS.md`](docs/research/V2_EXPERIMENTS.md).
 
 ### Case studies in the UAE
 
@@ -159,7 +159,7 @@ and discussed, not scored.
 by the colour difference. Contains modified Copernicus Sentinel data.*
 
 Both methods find the solar plant and the Expo site. Both miss most of the new mirror field at the solar park, where
-the change is low in contrast. Write-up with sources: [`docs/CASE_STUDIES.md`](docs/CASE_STUDIES.md). A before/after
+the change is low in contrast. Write-up with sources: [`docs/research/CASE_STUDIES.md`](docs/research/CASE_STUDIES.md). A before/after
 slider is on the project page (`docs/case-studies.html`).
 
 ### Reproduce the real-data results
@@ -167,11 +167,11 @@ slider is on the project page (`docs/case-studies.html`).
 ```bash
 pip install -e ".[geo,fetch,test,figures]"
 python scripts/fetch_benchmark.py                                           # OSCD, about 513 MB
-bash scripts/run_queue_v2.sh baseline:42 baseline:43 baseline:44 \
+bash scripts/run_queue.sh baseline:42 baseline:43 baseline:44 \
     pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44                   # about 70 minutes on 2 CPU cores
-python scripts/evaluate_v2.py --config configs/v2/pair_dense_t01.json --seeds 42 43 44        # validation scenes only
+python scripts/evaluate_experiment.py --config configs/pair_dense_t01.json --seeds 42 43 44        # validation scenes only
 python scripts/run_case_studies.py --fetch                                  # UAE sites
-python scripts/render_v2_tables.py --check                                  # tables match the result files
+python scripts/render_tables.py --check                                  # tables match the result files
 ```
 
 `evaluate_v2.py` never opens a test file unless `--split test` is given, and it records every test pass in
@@ -319,8 +319,8 @@ rare.
 
 ## v2: what was done, and what is next
 
-The work order was [`docs/V2_PLAN.md`](docs/V2_PLAN.md), followed by the improvement loop in
-[`docs/V2_MODEL_IMPROVEMENT.md`](docs/V2_MODEL_IMPROVEMENT.md).
+The work order was [`docs/research/V2_PLAN.md`](docs/research/V2_PLAN.md), followed by the improvement loop in
+[`docs/research/V2_MODEL_IMPROVEMENT.md`](docs/research/V2_MODEL_IMPROVEMENT.md).
 
 Done:
 
@@ -338,7 +338,7 @@ Not done yet:
   current synthetic scenes a colour difference scores perfectly.
 - **More baselines and a bigger evaluation.** Add NDVI/NDBI/NDWI differences and a small supervised U-Net trained on
   the same scenes, and build a larger, more varied validation and test set.
-- **The untested experiments** listed at the end of [`docs/V2_EXPERIMENTS.md`](docs/V2_EXPERIMENTS.md).
+- **The untested experiments** listed at the end of [`docs/research/V2_EXPERIMENTS.md`](docs/research/V2_EXPERIMENTS.md).
 - **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
   easier to show.
 
@@ -388,10 +388,11 @@ This is a research baseline, not an operational product.
 ```bash
 pip install -e ".[geo,test,lint,dashboard]"
 ruff check .
-python -m pytest -q
+mypy
+python -m pytest -q --cov=sat_change
 ```
 
-CI runs both on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 73
+CI runs lint, type check and tests (with a coverage floor) on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 83
 tests, including an end-to-end run on tiny synthetic data that finishes in a few seconds on a CPU, checks that
 the project page builds, loads no scripts, and matches the committed results, and checks that every v2 result table
 matches its result file and that no scene sits in two splits.
@@ -406,16 +407,24 @@ get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally on
 ## Project layout
 
 ```text
-src/sat_change/     library: io, data, model, train, runtime, metrics, predict, evaluate,
-                    and for v2: benchmark (splits), protocol (thresholds, comparisons), baselines
-scripts/            synthetic data, demo, Sentinel-2 fetch, held-out reproduction, example images, project page builder,
-                    and for v2: fetch_benchmark, train_v2, run_queue_v2.sh, evaluate_v2, run_case_studies,
-                    make_v2_figures, render_v2_tables, summarize_experiments, build_case_studies_page
-configs/v2/         one JSON file per experiment configuration
+src/sat_change/
+  io, data, model, train, metrics, postprocess, baselines, runtime, predict, evaluate   core library
+  benchmark, protocol          benchmark splits; thresholds, metrics and paired comparisons
+  synthetic.py                 synthetic scene generator
+  fetch/                       sentinel2 (Planetary Computer download), oscd (benchmark download)
+  experiments/                 training, evaluate, case_studies, tables, figures, summary, reproduce, demo
+  site/                        build (project page), case_studies_page (slider page)
+  paths.py                     repository paths
+scripts/            one-line wrappers: `python scripts/<name>.py` runs the matching module in src/sat_change
+                    (e.g. `python -m sat_change.experiments.evaluate --help`), plus run_queue.sh
+configs/            one JSON file per experiment configuration
 app.py              Streamlit dashboard
-docs/               project page, case-study slider page, v2 plan, results, experiment log and result files (docs/data/)
+docs/               published project pages (index.html, case-studies.html), data/ and img/
+docs/research/      v2 plan, results, experiment log, case studies, data sources
 tests/              unit tests and an end-to-end smoke test
 ```
+
+Logic lives in `src/` so it can be imported and tested. Scripts contain no logic.
 
 ## License
 

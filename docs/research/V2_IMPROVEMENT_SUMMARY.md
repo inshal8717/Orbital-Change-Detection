@@ -41,7 +41,7 @@ Rows marked "reference" are not experiments. They are the methods the network is
 
 ## Kept changes, in order
 
-| # | Change | Validation gain | Kind of gain | Config (`configs/v2/`) |
+| # | Change | Validation gain | Kind of gain | Config (`configs/`) |
 | --- | --- | ---: | --- | --- |
 | 1 | Threshold fitted on validation scenes instead of per-scene Otsu | +0.063 | Threshold only. The score maps are identical | `baseline.json` |
 | 2 | Drop the coarsest feature scale from the score | +0.057 | Model (scoring). No weights changed | `scale_fine_mid.json` |
@@ -49,8 +49,8 @@ Rows marked "reference" are not experiments. They are the methods the network is
 | 6 | Contrastive temperature 0.1 instead of 0.2 | +0.017 | Model (training) | `pair_dense_t01.json` |
 
 Gains are differences in the three-seed mean of the primary metric, taken from
-[`data/v2_experiments/index.json`](data/v2_experiments/index.json). The numbering follows the experiment log. Every
-experiment's hypothesis was committed before its result; `git log -- docs/V2_EXPERIMENTS.md` shows the order.
+[`data/v2_experiments/index.json`](../data/v2_experiments/index.json). The numbering follows the experiment log. Every
+experiment's hypothesis was committed before its result; `git log -- docs/research/V2_EXPERIMENTS.md` shows the order.
 
 **Threshold gains against model gains.** Of the total validation gain of 0.209, 0.063 came from the threshold rule
 and 0.147 from changes to the score map (0.057 from scoring, 0.090 from training). The threshold-free metrics confirm
@@ -69,7 +69,7 @@ others.
 
 ## Test result
 
-Scored once, with `configs/v2/pair_dense_t01.json` frozen in commit `525e807`.
+Scored once, with `configs/pair_dense_t01.json` frozen in commit `525e807`.
 
 <!-- v2:test_combined file=v2_results_final.json base=v2_results.json -->
 | Method | AUROC | PR-AUC | F1 | IoU | Precision | Recall |
@@ -110,6 +110,6 @@ Does the model now beat the colour-difference baseline on the test scenes?
 
 - The Part A test results of the v1 baseline were known while the loop ran, because the plan orders Part A first.
   No candidate was scored on test and no decision used a test number.
-- Three test passes exist, all in [`data/v2_test_ledger.json`](data/v2_test_ledger.json): the v1 baseline, the final
+- Three test passes exist, all in [`data/v2_test_ledger.json`](../data/v2_test_ledger.json): the v1 baseline, the final
   configuration, and the final configuration with the 8-pixel filter. The third was run after the second, to report
   the filtered colour-difference references. It did not change any choice.

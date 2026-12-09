@@ -2,7 +2,7 @@
 
 This file tells an AI agent how to improve the change-detection model on the `v2` branch by itself. It is a loop:
 form a hypothesis, change one thing, measure it on validation data, keep or discard, and log the result. Read
-`docs/V2_PLAN.md` first. Its ground rules still apply.
+`docs/research/V2_PLAN.md` first. Its ground rules still apply.
 
 ## Goal
 
@@ -33,18 +33,18 @@ Raise the **validation** score of the changed-pixel map, without touching the te
 
 For each iteration:
 
-1. **Read the log.** Open `docs/V2_EXPERIMENTS.md` (create it if missing) and list what has been tried.
+1. **Read the log.** Open `docs/research/V2_EXPERIMENTS.md` (create it if missing) and list what has been tried.
 2. **Pick one hypothesis** from the list below, or propose a new one with a reason grounded in a failure you saw. Prefer
    the change most likely to help given the failure panels.
 3. **Write the hypothesis first** in the log: what you expect, and what result would make you discard it.
-4. **Implement the change** in a branch-local commit, with the config saved under `configs/v2/`.
-5. **Train or score on `train` and `val` only.** Use `scripts/evaluate_v2.py` with `--split val`. Do not pass
+4. **Implement the change** in a branch-local commit, with the config saved under `configs/`.
+5. **Train or score on `train` and `val` only.** Use `scripts/evaluate_experiment.py` with `--split val`. Do not pass
    `--split test`.
 6. **Compare** with the current best kept configuration on the primary metric. Use the same threshold rule, and also
    report the validation threshold value.
 7. **Decide.** Keep the change if the primary metric improves by more than the noise level. Estimate noise by re-running
    the current best with two other seeds. If the gain is within the noise, discard the change.
-8. **Log the result** in `docs/V2_EXPERIMENTS.md`: hypothesis, change, commit hash, seeds, metrics, decision, and
+8. **Log the result** in `docs/research/V2_EXPERIMENTS.md`: hypothesis, change, commit hash, seeds, metrics, decision, and
    one sentence on what you learned.
 9. **Update the best** configuration if the change was kept, and run `pytest`.
 
@@ -128,8 +128,8 @@ Stop and write a summary when any of these is true:
 
 When the loop stops:
 
-1. Score the final configuration once on `test`, and record the result in `docs/V2_RESULTS.md`.
-2. Write `docs/V2_IMPROVEMENT_SUMMARY.md` with:
+1. Score the final configuration once on `test`, and record the result in `docs/research/V2_RESULTS.md`.
+2. Write `docs/research/V2_IMPROVEMENT_SUMMARY.md` with:
    - The starting score and the final validation score, with noise estimates.
    - Every kept change, in order, with its gain and its commit hash.
    - Every discarded change that was close, and why.

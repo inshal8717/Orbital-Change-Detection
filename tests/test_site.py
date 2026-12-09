@@ -3,7 +3,6 @@
 import json
 import re
 import struct
-import sys
 import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
@@ -11,10 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import build_site  # noqa: E402
+from sat_change.paths import ROOT
+from sat_change.site import build as build_site
 
 HISTORY = [{"epoch": 1, "loss": 5.0}, {"epoch": 2, "loss": 4.0}]
 SCENES = [{"scene": "scene008", "iou": 0.1, "f1": 0.2, "precision": 0.3, "recall": 0.4, "auroc": 0.5}]
@@ -126,7 +123,7 @@ def test_committed_page_images_exist():
 
 def test_png_writer_round_trips(tmp_path: Path):
     pytest.importorskip("torch")  # make_example_images imports the model code
-    import make_example_images
+    from sat_change.experiments import example_images as make_example_images
 
     rng = np.random.default_rng(0)
     rgb = rng.integers(0, 256, size=(5, 7, 3), dtype=np.uint8)

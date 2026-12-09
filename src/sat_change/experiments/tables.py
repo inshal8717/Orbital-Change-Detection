@@ -8,11 +8,11 @@ Markdown files hold blocks like::
 
 This script regenerates every block from ``docs/data/<file>``, so no metric in
 a table is typed by hand. ``--check`` exits with an error when a block is out
-of date, which tests/test_docs_v2.py uses.
+of date, which tests/test_docs.py uses.
 
 Usage:
-    python scripts/render_v2_tables.py            # rewrite the blocks
-    python scripts/render_v2_tables.py --check    # verify only
+    python scripts/render_tables.py            # rewrite the blocks
+    python scripts/render_tables.py --check    # verify only
 """
 
 from __future__ import annotations
@@ -21,11 +21,11 @@ import argparse
 import json
 import re
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DOCUMENTS = ["README.md", "docs/V2_RESULTS.md", "docs/CASE_STUDIES.md", "docs/V2_EXPERIMENTS.md",
-             "docs/V2_IMPROVEMENT_SUMMARY.md"]
+from sat_change.paths import ROOT
+
+DOCUMENTS = ["README.md", "docs/research/V2_RESULTS.md", "docs/research/CASE_STUDIES.md", "docs/research/V2_EXPERIMENTS.md",
+             "docs/research/V2_IMPROVEMENT_SUMMARY.md"]
 BLOCK = re.compile(r"(<!-- v2:(\w+)((?: \w+=[^ ]+)*) -->\n)(.*?)(<!-- /v2 -->)", re.S)
 LABELS = {
     "diff_shared": "Colour difference, shared stretch",
@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> None:
                 path.write_text(rendered)
                 print(f"updated {name}")
     if args.check and stale:
-        sys.exit(f"out-of-date result tables in: {', '.join(stale)}. Run python scripts/render_v2_tables.py")
+        sys.exit(f"out-of-date result tables in: {', '.join(stale)}. Run python scripts/render_tables.py")
     if not stale:
         print("all result tables are up to date")
 

@@ -86,7 +86,7 @@ are already present and still checks their hashes.
 
 ### Split
 
-The split is by scene and is stored in [`docs/data/splits_v2.json`](data/splits_v2.json).
+The split is by scene and is stored in [`docs/data/splits_v2.json`](../data/splits_v2.json).
 
 | Split | Scenes | Used for |
 | --- | --- | --- |

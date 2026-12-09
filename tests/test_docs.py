@@ -3,16 +3,16 @@
 import re
 import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from sat_change.paths import ROOT
+
 DOCS = [ROOT / "README.md", ROOT / "docs" / "V2_RESULTS.md", ROOT / "docs" / "CASE_STUDIES.md",
         ROOT / "docs" / "V2_EXPERIMENTS.md", ROOT / "docs" / "V2_IMPROVEMENT_SUMMARY.md", ROOT / "docs" / "DATA_SOURCES.md",
         ROOT / "docs" / "case-studies.html"]
 
 
 def test_result_tables_are_generated_from_the_result_files():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "render_v2_tables.py"), "--check"],
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "render_tables.py"), "--check"],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
 

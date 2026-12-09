@@ -30,5 +30,8 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Type check
+        run: mypy
+
       - name: Test
-        run: pytest -q
+        run: pytest -q --cov=sat_change --cov-report=term-missing --cov-fail-under=55

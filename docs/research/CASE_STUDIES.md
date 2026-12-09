@@ -6,7 +6,7 @@ anyone can check by eye, and an honest look at what the method marks and what it
 **These sites have no answer key.** Nothing on this page is a score. The numbers are the share of each scene that a
 method marked. The scored evaluation is in [`V2_RESULTS.md`](V2_RESULTS.md).
 
-An interactive version with a before/after slider is at [`case-studies.html`](case-studies.html).
+An interactive version with a before/after slider is at [`case-studies.html`](../case-studies.html).
 
 ## 1. The sites
 
@@ -21,7 +21,7 @@ An interactive version with a before/after slider is at [`case-studies.html`](ca
 Both windows of every site fall in the same season (January to March), so the sun angle is similar on both dates.
 
 Each change is documented by sources that do not depend on this project. They are listed in the table and in
-[`data/case_studies.json`](data/case_studies.json), which is the single place the sites are defined.
+[`data/case_studies.json`](../data/case_studies.json), which is the single place the sites are defined.
 
 ## 2. Imagery
 
@@ -97,7 +97,7 @@ Two things had to be handled to get usable pairs. Both matter for anyone fetchin
 
 `python scripts/run_case_studies.py` runs, for each site:
 
-- **The trained network** from Part A (`configs/v2/baseline.json`, seed 42) through `sat_change.predict`.
+- **The trained network** from Part A (`configs/baseline.json`, seed 42) through `sat_change.predict`.
 - **The colour difference** with a shared stretch.
 
 Each method is cut at the threshold fitted for it on the OSCD validation scenes (Step A4). Score maps and masks are
@@ -122,7 +122,7 @@ difference's marks in cyan.
 
 ### Expo 2020 site, Dubai South
 
-![Expo 2020 site: before, after, network marks, colour-difference marks](img/v2/case_expo2020.jpg)
+![Expo 2020 site: before, after, network marks, colour-difference marks](../img/v2/case_expo2020.jpg)
 
 *5 km across. Windows 1 January to 29 February 2016 and 1 January to 31 March 2022. Site development began in March
 2016 and the Expo ran from October 2021 to March 2022 (sources in the table above). Contains modified Copernicus
@@ -139,7 +139,7 @@ Sentinel data.*
 
 ### Al Dhafra Solar PV, Abu Dhabi
 
-![Al Dhafra Solar PV: before, after, network marks, colour-difference marks](img/v2/case_aldhafra_solar.jpg)
+![Al Dhafra Solar PV: before, after, network marks, colour-difference marks](../img/v2/case_aldhafra_solar.jpg)
 
 *8 km across. Windows 1 January to 31 March 2020 and 1 January to 31 March 2024. Construction began in 2020 and the
 plant was inaugurated in November 2023. Contains modified Copernicus Sentinel data.*
@@ -154,7 +154,7 @@ plant was inaugurated in November 2023. Contains modified Copernicus Sentinel da
 
 ### Mohammed bin Rashid Al Maktoum Solar Park, Dubai
 
-![MBR Solar Park: before, after, network marks, colour-difference marks](img/v2/case_mbr_solar.jpg)
+![MBR Solar Park: before, after, network marks, colour-difference marks](../img/v2/case_mbr_solar.jpg)
 
 *8 km across. Windows 1 January to 31 March 2019 and 1 January to 31 March 2024. Phases 3 (later stages), 4 and 5
 were commissioned between the two dates. Contains modified Copernicus Sentinel data.*
@@ -171,7 +171,7 @@ were commissioned between the two dates. Contains modified Copernicus Sentinel d
 ## 5. The same sites with the improved model
 
 After the model-improvement loop ([`V2_IMPROVEMENT_SUMMARY.md`](V2_IMPROVEMENT_SUMMARY.md)) the three sites were run
-again with the final model (`configs/v2/pair_dense_t01.json`, seed 42) and its own validation-fitted threshold. The
+again with the final model (`configs/pair_dense_t01.json`, seed 42) and its own validation-fitted threshold. The
 colour difference is unchanged. The slider page shows this model.
 
 <!-- v2:case_studies file=v2_case_studies_final.json -->
@@ -182,11 +182,11 @@ colour difference is unchanged. The slider page shows this model.
 | Mohammed bin Rashid Al Maktoum Solar Park, Dubai | 2019-03-05 to 2024-03-18 | 812 × 810 | 18.7% | 18.1% | 0.65 |
 <!-- /v2 -->
 
-![Al Dhafra Solar PV with the improved model](img/v2/case_final_aldhafra_solar.jpg)
+![Al Dhafra Solar PV with the improved model](../img/v2/case_final_aldhafra_solar.jpg)
 
-![Expo 2020 site with the improved model](img/v2/case_final_expo2020.jpg)
+![Expo 2020 site with the improved model](../img/v2/case_final_expo2020.jpg)
 
-![MBR Solar Park with the improved model](img/v2/case_final_mbr_solar.jpg)
+![MBR Solar Park with the improved model](../img/v2/case_final_mbr_solar.jpg)
 
 - **Al Dhafra.** Cleaner. The false patches on the dunes are almost gone and the mask follows the plant boundary.
 - **Expo 2020.** The site is still found as one solid region. The model now also marks the roads along the northern
@@ -214,10 +214,10 @@ colour difference is unchanged. The slider page shows this model.
 pip install -e ".[geo,fetch,figures]"
 python scripts/run_case_studies.py --fetch      # downloads the three pairs, then runs both methods
 python scripts/build_case_studies_page.py       # writes docs/case-studies.html
-python scripts/render_v2_tables.py
+python scripts/render_tables.py
 ```
 
-For the improved model, add `--config configs/v2/pair_dense_t01.json --results docs/data/v2_results_final.json --tag
+For the improved model, add `--config configs/pair_dense_t01.json --results docs/data/v2_results_final.json --tag
 final_ --report docs/data/v2_case_studies_final.json` to the first command and `--report
 docs/data/v2_case_studies_final.json` to the second.
 

@@ -13,8 +13,8 @@ Three kinds of figure, all written under docs/img/v2/:
             small JSON summary used to pick which panels to show.
 
 Usage:
-    python scripts/make_v2_figures.py panels --config configs/v2/baseline.json --seed 42 --split val
-    python scripts/make_v2_figures.py pr
+    python scripts/make_figures.py panels --config configs/baseline.json --seed 42 --split val
+    python scripts/make_figures.py pr
 """
 
 from __future__ import annotations
@@ -32,10 +32,10 @@ import numpy as np  # noqa: E402
 from sat_change import baselines  # noqa: E402
 from sat_change.benchmark import load_splits, split_scenes  # noqa: E402
 from sat_change.io import normalize_pair, read_image  # noqa: E402
+from sat_change.paths import ROOT
 from sat_change.postprocess import make_postprocess  # noqa: E402
 from sat_change.runtime import load_model, score_pair  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
 BACKGROUND = np.array([38, 44, 53], np.uint8)      # dark slate: unchanged, not marked
 HIT = np.array([255, 255, 255], np.uint8)          # white: changed and marked
 FALSE_ALARM = np.array([255, 140, 0], np.uint8)    # orange: marked, but not changed
@@ -83,6 +83,7 @@ def panels(args: argparse.Namespace) -> None:
     summary = []
     for scene in split_scenes(args.data, args.split, load_splits(args.splits)):
         before, after = read_image(scene.before)[0], read_image(scene.after)[0]
+        assert scene.mask is not None, f"{scene.key} has no mask"
         truth = read_image(scene.mask)[0][0] > 0.5
         scores = {
             "trained": score_pair(model, scene.before, scene.after, "cpu", **config.get("score", {}))[0],
@@ -125,7 +126,7 @@ def pr(args: argparse.Namespace) -> None:
     styles = {"diff_shared": ("#1f77b4", "-"), "diff_raw": ("#17becf", "--"), "trained": ("#d62728", "-"), "untrained": ("#7f7f7f", ":")}
     for method, variants in test.items():
         colour, line = styles[method]
-        for i, (label, result) in enumerate(sorted(variants.items())):
+        for i, (_label, result) in enumerate(sorted(variants.items())):
             curve = result["pr_curve"]
             ax.plot(curve["recall"], curve["precision"], line, color=colour, lw=1.6, alpha=0.9 if i == 0 else 0.45,
                     label=METHOD_LABELS[method] if i == 0 else None)

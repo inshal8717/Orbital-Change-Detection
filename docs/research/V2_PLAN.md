@@ -28,12 +28,12 @@ Find a public change-detection benchmark with real satellite pairs and binary ch
 the OSCD (Onera Satellite Change Detection) dataset, and any other public Sentinel-2 change dataset with masks.
 
 - Confirm the licence allows research use and redistribution of derived results. Write the licence and URL into
-  `docs/DATA_SOURCES.md`.
+  `docs/research/DATA_SOURCES.md`.
 - Confirm the bands are compatible with `B02, B03, B04, B08` at 10 m. If the benchmark uses different bands or a
   different resolution, resample or select bands and record exactly what was done.
 - Do not commit raw dataset files to git. Add the download path to `.gitignore`.
 
-**Done when:** `docs/DATA_SOURCES.md` lists the dataset, licence, bands, resolution and how to download it, and a
+**Done when:** `docs/research/DATA_SOURCES.md` lists the dataset, licence, bands, resolution and how to download it, and a
 script `scripts/fetch_benchmark.py` (or a documented manual step) produces `data/benchmark/` in the layout described
 in the README's "Data layout" section.
 
@@ -58,8 +58,8 @@ Compute, on the test scenes only, using the same threshold rule for each method:
 Report AUROC, precision-recall AUC, F1, IoU, precision and recall. Also report precision-recall curves, because changed
 pixels are rare.
 
-**Done when:** `scripts/evaluate_v2.py` writes `docs/data/v2_results.json`, and a table of all four methods is in
-`docs/V2_RESULTS.md` with the split, seed and thresholds stated.
+**Done when:** `scripts/evaluate_experiment.py` writes `docs/data/v2_results.json`, and a table of all four methods is in
+`docs/research/V2_RESULTS.md` with the split, seed and thresholds stated.
 
 ### Step A4. Choose the threshold on validation data
 
@@ -67,12 +67,12 @@ Otsu on each scene is the current rule, and the README shows it over-marks chang
 chosen on the `val` scenes, for example the value that maximises F1 on validation, or a value that targets a fixed
 precision. Apply that single threshold to the test scenes. Also run Otsu for comparison.
 
-**Done when:** the chosen rule, the validation score that picked it, and the test result are in `docs/V2_RESULTS.md`,
+**Done when:** the chosen rule, the validation score that picked it, and the test result are in `docs/research/V2_RESULTS.md`,
 and the test scenes were scored only once.
 
 ### Step A5. Answer the main question honestly
 
-Write a short conclusion in `docs/V2_RESULTS.md` that answers these questions with the numbers:
+Write a short conclusion in `docs/research/V2_RESULTS.md` that answers these questions with the numbers:
 
 - Does the network beat the colour-difference baseline on real data? By how much, and is the gap bigger than the
   spread across scenes?
@@ -107,7 +107,7 @@ For each candidate:
   or a published satellite image). Record the URL and the date.
 - Pick acquisition windows that bracket the change, and check cloud cover with `--cloud-max`.
 
-**Done when:** `docs/CASE_STUDIES.md` lists at least two sites, each with the change, the source URL, the date window,
+**Done when:** `docs/research/CASE_STUDIES.md` lists at least two sites, each with the change, the source URL, the date window,
 and the coordinates used for `--center`.
 
 ### Step B2. Fetch and co-register the imagery
@@ -116,7 +116,7 @@ Use the existing `scripts/fetch_sentinel2.py` with each site's coordinates. Keep
 is local (a few km). Commit no imagery to git; keep the output in `data/real/`.
 
 **Done when:** each site produces a before and after `.tif` pair on one grid, and the script's output is recorded in
-`docs/CASE_STUDIES.md`.
+`docs/research/CASE_STUDIES.md`.
 
 ### Step B3. Run the model and the baseline
 
@@ -135,7 +135,7 @@ colour-difference overlay. Add a slider version for the web page. Label the sour
 
 ### Step B5. Write up the case studies
 
-In `docs/CASE_STUDIES.md`, for each site, state what the model found, what the baseline found, and what it missed or
+In `docs/research/CASE_STUDIES.md`, for each site, state what the model found, what the baseline found, and what it missed or
 wrongly flagged. Be specific about cloud, shadow and seasonal effects, since those are common false positives in the
 Gulf region (bright sand, haze and dust can look like change).
 
@@ -149,8 +149,8 @@ Gulf region (bright sand, haze and dust can look like change).
 
 Add a "v2 results" section to `README.md` with:
 
-- The Part A table and the conclusion, with a link to `docs/V2_RESULTS.md`.
-- The Part B case studies, with a link to `docs/CASE_STUDIES.md`.
+- The Part A table and the conclusion, with a link to `docs/research/V2_RESULTS.md`.
+- The Part B case studies, with a link to `docs/research/CASE_STUDIES.md`.
 - The `Status` note at the top, updated to say what was tested on real data.
 
 Do not remove the synthetic results. Keep them and label them as synthetic.
@@ -160,7 +160,7 @@ Do not remove the synthetic results. Keep them and label them as synthetic.
 ### Step C2. Run the full check
 
 - `pytest` passes.
-- `python scripts/reproduce_results.py` and the new `scripts/evaluate_v2.py` run from a clean checkout with the
+- `python scripts/reproduce_results.py` and the new `scripts/evaluate_experiment.py` run from a clean checkout with the
   commands in the README.
 - No file over 5 MB is committed. No raw data is committed.
 
@@ -174,5 +174,5 @@ Do not remove the synthetic results. Keep them and label them as synthetic.
   to a few km across.
 - The README's current limits still apply: the network does not beat a colour difference on synthetic scenes, and the
   threshold over-marks changed pixels. Part A is designed to test those claims on real data, not to assume them.
-- If a step's **Done when** cannot be met, stop, write down what blocked it in `docs/V2_BLOCKERS.md`, and do not
+- If a step's **Done when** cannot be met, stop, write down what blocked it in `docs/research/V2_BLOCKERS.md`, and do not
   change the requirement to fit.

@@ -2,13 +2,9 @@
 
 import json
 import re
-import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import build_case_studies_page  # noqa: E402
+from sat_change.paths import ROOT
+from sat_change.site import case_studies_page as build_case_studies_page
 
 SPEC = json.loads((ROOT / "docs" / "data" / "case_studies.json").read_text())
 

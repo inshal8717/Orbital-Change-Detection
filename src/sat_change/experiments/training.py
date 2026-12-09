@@ -1,12 +1,12 @@
 """Pretrain one v2 configuration on the train split of the benchmark.
 
-Reads the ``train`` section of a config in configs/v2/ and runs
+Reads the ``train`` section of a config in configs/ and runs
 ``sat_change.train`` on ``<data>/train`` only. The checkpoint goes to
 ``outputs/v2/runs/<config name>/seed<seed>/``. Labels are not used: train
 scenes have no masks on disk.
 
 Usage:
-    python scripts/train_v2.py --config configs/v2/baseline.json --seed 42
+    python scripts/train_experiment.py --config configs/baseline.json --seed 42
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ import subprocess
 from pathlib import Path
 
 from sat_change import train
-
-ROOT = Path(__file__).resolve().parent.parent
+from sat_change.paths import ROOT
 
 
 def run_dir(config: dict, seed: int, runs: Path) -> Path:

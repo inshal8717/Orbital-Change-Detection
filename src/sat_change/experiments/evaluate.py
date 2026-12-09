@@ -14,9 +14,9 @@ records the pass in a ledger; a second test pass for the same config name is
 refused unless ``--rerun-reason`` explains it.
 
 Usage:
-    python scripts/train_v2.py --config configs/v2/baseline.json --seed 42
-    python scripts/evaluate_v2.py --config configs/v2/baseline.json --seeds 42 43 44
-    python scripts/evaluate_v2.py --config configs/v2/baseline.json --seeds 42 43 44 --split test
+    python scripts/train_experiment.py --config configs/baseline.json --seed 42
+    python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44
+    python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44 --split test
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import datetime
 import json
 import subprocess
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import torch
@@ -34,10 +35,10 @@ from sat_change import baselines, protocol
 from sat_change.benchmark import Scene, load_splits, split_scenes
 from sat_change.io import read_image
 from sat_change.model import SatelliteEncoder
+from sat_change.paths import ROOT
 from sat_change.postprocess import make_postprocess
 from sat_change.runtime import load_model, score_pair
 
-ROOT = Path(__file__).resolve().parent.parent
 NETWORK_METHODS = ("trained", "untrained")
 
 
@@ -51,7 +52,7 @@ def load_mask(scene: Scene) -> np.ndarray:
     return read_image(scene.mask)[0][0] > 0.5
 
 
-def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]) -> dict[str, dict[str, callable]]:
+def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]) -> dict[str, dict[str, Callable]]:
     """``{method: {variant label: scene -> score map}}``. Network methods have one variant per seed."""
     score_cfg = config.get("score", {})
     train_cfg = config["train"]
@@ -62,7 +63,7 @@ def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]
     def array_scorer(fn):
         return lambda scene: fn(read_image(scene.before)[0], read_image(scene.after)[0])
 
-    scorers: dict[str, dict[str, callable]] = {}
+    scorers: dict[str, dict[str, Callable]] = {}
     if "diff_shared" in methods:
         scorers["diff_shared"] = {"-": array_scorer(baselines.shared_difference)}
     if "diff_raw" in methods:
@@ -72,7 +73,7 @@ def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]
         for seed in seeds:
             checkpoint = runs / config.get("checkpoint_from", config["name"]) / f"seed{seed}" / "best.pt"
             if not checkpoint.exists():
-                raise SystemExit(f"missing {checkpoint}; run scripts/train_v2.py --config ... --seed {seed} first")
+                raise SystemExit(f"missing {checkpoint}; run scripts/train_experiment.py --config ... --seed {seed} first")
             scorers["trained"][f"seed{seed}"] = network(load_model(checkpoint))
     if "untrained" in methods:
         scorers["untrained"] = {}
@@ -85,7 +86,7 @@ def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]
 
 def across_variants(results: dict[str, dict], path: list[str]) -> dict[str, float]:
     """Mean and standard deviation over variants (seeds) of one scalar, addressed by ``path``."""
-    values = []
+    values: list = []
     for result in results.values():
         node = result
         for key in path:
@@ -109,7 +110,7 @@ def headline(results: dict[str, dict], threshold_rules: list[str]) -> dict:
 
 def paired(results: dict[str, dict[str, dict]], rule: str) -> dict:
     """Trained network against the colour difference and against random weights, seed by seed."""
-    out = {}
+    out: dict = {}
     if "trained" not in results:
         return out
     for seed, trained in results["trained"].items():

@@ -12,11 +12,9 @@ import pytest
 
 pytest.importorskip("torch")
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import make_synthetic  # noqa: E402
 from sat_change import evaluate, predict, train  # noqa: E402
+from sat_change import synthetic as make_synthetic
 
 
 def test_full_pipeline_on_synthetic_data(tmp_path: Path, monkeypatch):
