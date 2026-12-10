@@ -31,6 +31,8 @@ jobs:
         run: ruff check .
 
       - name: Type check
+        # numpy's type stubs differ between Python versions, so check on one version only.
+        if: matrix.python-version == '3.12'
         run: mypy
 
       - name: Test
