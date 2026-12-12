@@ -1,4 +1,4 @@
-"""Tests for the helper functions in sat_change.experiments and sat_change.fetch.oscd.
+"""Tests for the helper functions in the experiment, table, figure, case-study and OSCD modules.
 
 These cover the pure logic (no network, no training): argument building, aggregation, formatting, label decoding.
 """
@@ -10,8 +10,9 @@ import pytest
 
 pytest.importorskip("torch")
 
-from sat_change.experiments import evaluate, tables, training  # noqa: E402
-from sat_change.fetch import oscd  # noqa: E402
+from sat_change import experiment_eval as evaluate  # noqa: E402
+from sat_change import experiment_train as training  # noqa: E402
+from sat_change import oscd, tables  # noqa: E402
 
 
 def test_run_dir_and_train_args():
@@ -75,7 +76,7 @@ def test_oscd_read_mask_rejects_unexpected_values(tmp_path):
 
 def test_figure_helpers():
     pytest.importorskip("matplotlib")
-    from sat_change.experiments import figures
+    from sat_change import figures
 
     pred = np.array([[True, True], [False, False]])
     truth = np.array([[True, False], [True, False]])
@@ -89,13 +90,13 @@ def test_figure_helpers():
 
 def test_case_study_helpers():
     pytest.importorskip("matplotlib")
-    from sat_change.experiments import case_studies
+    from sat_change import case_studies
 
     site = {"center": [55.1, 25.2], "size_km": 6, "before": "2020-01-01/2020-03-31", "after": "2024-01-01/2024-03-31",
             "key": "demo"}
     fetch = {"cloud_max": 25, "limit": 3, "scl_mask": False}
     command = case_studies.fetch_command(site, fetch, Path("data/real"))
-    assert "sat_change.fetch.sentinel2" in command
+    assert "fetch-sentinel2" in command
     assert "--center=55.1,25.2" in command and "--no-scl" in command
     photo = np.zeros((2, 2, 3))
     mask = np.array([[True, False], [False, False]])

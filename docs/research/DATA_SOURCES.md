@@ -48,17 +48,17 @@ Contains modified Copernicus Sentinel data, 2015–2018.
   cropped to one grid and co-registered by the dataset authors.
 - Values are kept as the original digital numbers (reflectance × 10000). The pipeline's normalisation rescales them.
 - **Processing level differs from the rest of the project.** OSCD is Level-1C (top-of-atmosphere). The project's own
-  `scripts/fetch_sentinel2.py` downloads Level-2A (surface reflectance). A model or threshold fitted on OSCD is
+  `python -m sat_change fetch-sentinel2` downloads Level-2A (surface reflectance). A model or threshold fitted on OSCD is
   therefore applied to slightly different data in the UAE case studies. That is stated wherever it matters.
 - The OSCD rasters carry no georeferencing, so the converted scenes are plain arrays (`.npy`).
 - **Label encoding.** The label rasters store `1` for unchanged and `2` for changed. The dataset README says `0` and
-  `1`. `scripts/fetch_benchmark.py` checks the values and writes masks as `0` (unchanged) and `1` (changed).
+  `1`. `python -m sat_change fetch-oscd` checks the values and writes masks as `0` (unchanged) and `1` (changed).
 
 ### How to download
 
 ```bash
 pip install -e ".[geo]"
-python scripts/fetch_benchmark.py
+python -m sat_change fetch-oscd
 ```
 
 The script downloads three archives (about 513 MB), checks their SHA-256, extracts only the files it needs and writes:

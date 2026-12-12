@@ -4,7 +4,7 @@ Pairs are matched to masks by scene key. Masks may sit in one flat directory
 or in per-scene ``masks/`` folders (the layout written by fetch_sentinel2.py).
 
 Example:
-    python -m sat_change.evaluate --images data/synthetic/images \\
+    python -m sat_change evaluate --images data/synthetic/images \\
         --masks data/synthetic/masks --checkpoint outputs/pretrain/best.pt --output outputs/metrics.json
 """
 

@@ -6,7 +6,6 @@ anyone can check by eye, and an honest look at what the method marks and what it
 **These sites have no answer key.** Nothing on this page is a score. The numbers are the share of each scene that a
 method marked. The scored evaluation is in [`V2_RESULTS.md`](V2_RESULTS.md).
 
-An interactive version with a before/after slider is at [`case-studies.html`](../case-studies.html).
 
 ## 1. The sites
 
@@ -25,7 +24,7 @@ Each change is documented by sources that do not depend on this project. They ar
 
 ## 2. Imagery
 
-Fetched with the project's own `scripts/fetch_sentinel2.py` (Sentinel-2 Level-2A from Microsoft Planetary Computer).
+Fetched with the project's own `python -m sat_change fetch-sentinel2` (Sentinel-2 Level-2A from Microsoft Planetary Computer).
 Each image is the per-pixel median of the three least cloudy acquisitions in its window. No imagery is committed to
 git; it is written to `data/real/`.
 
@@ -95,7 +94,7 @@ Two things had to be handled to get usable pairs. Both matter for anyone fetchin
 
 ## 3. What was run
 
-`python scripts/run_case_studies.py` runs, for each site:
+`python -m sat_change case-studies` runs, for each site:
 
 - **The trained network** from Part A (`configs/baseline.json`, seed 42) through `sat_change.predict`.
 - **The colour difference** with a shared stretch.
@@ -172,7 +171,7 @@ were commissioned between the two dates. Contains modified Copernicus Sentinel d
 
 After the model-improvement loop ([`V2_IMPROVEMENT_SUMMARY.md`](V2_IMPROVEMENT_SUMMARY.md)) the three sites were run
 again with the final model (`configs/pair_dense_t01.json`, seed 42) and its own validation-fitted threshold. The
-colour difference is unchanged. The slider page shows this model.
+colour difference is unchanged. The figures in `docs/img/v2/` show this model.
 
 <!-- v2:case_studies file=v2_case_studies_final.json -->
 | Site | Dates of the best acquisition in each window | Size (pixels) | Marked by the trained network | Marked by the colour difference | Overlap of the two masks (IoU) |
@@ -212,9 +211,8 @@ colour difference is unchanged. The slider page shows this model.
 
 ```bash
 pip install -e ".[geo,fetch,figures]"
-python scripts/run_case_studies.py --fetch      # downloads the three pairs, then runs both methods
-python scripts/build_case_studies_page.py       # writes docs/case-studies.html
-python scripts/render_tables.py
+python -m sat_change case-studies --fetch      # downloads the three pairs, then runs both methods
+python -m sat_change tables
 ```
 
 For the improved model, add `--config configs/pair_dense_t01.json --results docs/data/v2_results_final.json --tag

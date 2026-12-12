@@ -17,9 +17,9 @@ def default_device() -> str:
 def load_model(checkpoint: str | Path, device: str = "cpu") -> SatelliteEncoder:
     """Load an encoder from a checkpoint written by ``sat_change.train``.
 
-    Note: checkpoints are pickled; only load files you trust.
+    Only tensors and plain Python values are read (``weights_only=True``), so a downloaded checkpoint cannot run code.
     """
-    payload = torch.load(checkpoint, map_location=device, weights_only=False)
+    payload = torch.load(checkpoint, map_location=device, weights_only=True)
     config = payload.get("config", {})
     model = SatelliteEncoder(config.get("bands", 4), config.get("width", 32), config.get("projection_dim", 128))
     model.load_state_dict(payload["model"])

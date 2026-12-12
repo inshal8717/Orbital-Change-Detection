@@ -12,7 +12,7 @@ No account or API key is required; access is anonymous (rate-limited).
 
 Example:
 
-    python scripts/fetch_sentinel2.py \
+    python -m sat_change fetch-sentinel2 \
       --center -70.25,-2.9 \
       --size 10 \
       --before 2023-01-01/2023-03-31 \
@@ -23,8 +23,8 @@ Example:
 
 Then pretrain and run change detection exactly as with synthetic data:
 
-    python -m sat_change.train --data data/real --output outputs/pretrain --epochs 10
-    python -m sat_change.predict --before data/real/amazon/images/amazon_2023-02-01.tif \
+    python -m sat_change train --data data/real --output outputs/pretrain --epochs 10
+    python -m sat_change predict --before data/real/amazon/images/amazon_2023-02-01.tif \
       --after data/real/amazon/images/amazon_2023-08-15.tif \
       --checkpoint outputs/pretrain/best.pt --output outputs/amazon_change.tif
 """
@@ -190,7 +190,7 @@ def _write_tiff(path: Path, arr: np.ndarray, crs: int, transform: Affine) -> Non
         dst.write(arr)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--center", required=True, help="lon,lat of the AOI center")
     p.add_argument("--size", type=float, default=10.0, help="AOI side length in km")
@@ -202,7 +202,7 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=1, help="max acquisitions to median-composite per window (1 = best only)")
     p.add_argument("--no-scl", action="store_true", help="disable SCL cloud masking in composites")
     p.add_argument("--mask", default=None, help="optional ground-truth change-mask GeoTIFF to include for evaluation")
-    a = p.parse_args()
+    a = p.parse_args(argv)
 
     lon, lat = (float(v) for v in a.center.split(","))
     bbox = _bbox((lon, lat), a.size)

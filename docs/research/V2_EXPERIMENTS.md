@@ -21,8 +21,8 @@ parts: the hypothesis **before** the run, and the result after it. Only validati
 - **Baselines to beat.** Colour difference with a shared stretch scores 0.224 on the primary metric, and colour
   difference on raw values scores 0.268. The untrained network scores 0.092 ± 0.005.
 - **Budget.** One training run is 320 steps of batch 64 on CPU (about 8 minutes; about 15 with the pair loss).
-- **Reproduce any row.** `python scripts/train_experiment.py --config configs/<name>.json --seed <seed>`, then
-  `python scripts/evaluate_experiment.py --config configs/<name>.json --seeds 42 43 44`. Results are written to
+- **Reproduce any row.** `python -m sat_change experiment-train --config configs/<name>.json --seed <seed>`, then
+  `python -m sat_change experiment-eval --config configs/<name>.json --seeds 42 43 44`. Results are written to
   `docs/data/v2_experiments/<name>.json`.
 
 **Test-set exposure.** The plan orders the Part A test pass before this loop, so the baseline's test results were

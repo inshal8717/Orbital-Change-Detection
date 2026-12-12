@@ -11,7 +11,7 @@ step's **Done when** check passes. Commit after each step with a message that na
   "withdrawn" note on the AUROC 0.98 figure.
 - Do not tune anything on the test scenes. Any threshold, normalisation choice or hyperparameter is chosen on a
   validation region, and the test region is scored once.
-- Every number that goes into the README must come from a script in `scripts/` and an output file in `outputs/` or
+- Every number that goes into the README must come from a command in `python -m sat_change` and an output file in `outputs/` or
   `docs/data/`. No hand-typed metrics.
 - Keep the existing tests passing (`pytest`). Add tests for every new module.
 - Record the seed, the scene keys, the date windows and the cloud limit for every real-data run.
@@ -34,7 +34,7 @@ the OSCD (Onera Satellite Change Detection) dataset, and any other public Sentin
 - Do not commit raw dataset files to git. Add the download path to `.gitignore`.
 
 **Done when:** `docs/research/DATA_SOURCES.md` lists the dataset, licence, bands, resolution and how to download it, and a
-script `scripts/fetch_benchmark.py` (or a documented manual step) produces `data/benchmark/` in the layout described
+script `python -m sat_change fetch-oscd` (or a documented manual step) produces `data/benchmark/` in the layout described
 in the README's "Data layout" section.
 
 ### Step A2. Load the benchmark into the existing pipeline
@@ -58,7 +58,7 @@ Compute, on the test scenes only, using the same threshold rule for each method:
 Report AUROC, precision-recall AUC, F1, IoU, precision and recall. Also report precision-recall curves, because changed
 pixels are rare.
 
-**Done when:** `scripts/evaluate_experiment.py` writes `docs/data/v2_results.json`, and a table of all four methods is in
+**Done when:** `python -m sat_change experiment-eval` writes `docs/data/v2_results.json`, and a table of all four methods is in
 `docs/research/V2_RESULTS.md` with the split, seed and thresholds stated.
 
 ### Step A4. Choose the threshold on validation data
@@ -112,7 +112,7 @@ and the coordinates used for `--center`.
 
 ### Step B2. Fetch and co-register the imagery
 
-Use the existing `scripts/fetch_sentinel2.py` with each site's coordinates. Keep `--size` small enough that the scene
+Use the existing `python -m sat_change fetch-sentinel2` with each site's coordinates. Keep `--size` small enough that the scene
 is local (a few km). Commit no imagery to git; keep the output in `data/real/`.
 
 **Done when:** each site produces a before and after `.tif` pair on one grid, and the script's output is recorded in
@@ -160,7 +160,7 @@ Do not remove the synthetic results. Keep them and label them as synthetic.
 ### Step C2. Run the full check
 
 - `pytest` passes.
-- `python scripts/reproduce_results.py` and the new `scripts/evaluate_experiment.py` run from a clean checkout with the
+- `python -m sat_change reproduce` and the new `python -m sat_change experiment-eval` run from a clean checkout with the
   commands in the README.
 - No file over 5 MB is committed. No raw data is committed.
 

@@ -1,13 +1,12 @@
-"""Reproduce the published results on synthetic data with a held-out split.
+"""Reproduce the synthetic held-out results shown in the README.
 
-Generates 12 synthetic scenes, pretrains on the first 8 (imagery only, no
-masks), and evaluates on the last 4, which the model never sees during
-training. The training curve and held-out metrics are copied into docs/data/
-for the project page.
+Generates 12 synthetic scenes, pretrains on scenes 0-7 (imagery only, no masks), and scores every method
+on scenes 8-11, which the model never sees during training. The per-method averages are written to
+``docs/data/synthetic_results.json``, and the README table is generated from that file by ``tables``.
 
 Usage (from the repo root, after installing the package):
-    python scripts/reproduce_results.py
-    python scripts/build_site.py
+    python -m sat_change reproduce
+    python -m sat_change tables
 """
 
 from __future__ import annotations
@@ -15,43 +14,38 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import sys
 from pathlib import Path
 
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
+import numpy as np
+import torch
 
-from sat_change import (  # noqa: E402
-    evaluate,
-    synthetic,  # noqa: E402
-    train,
-)
-from sat_change.experiments import example_images  # noqa: E402
-from sat_change.experiments.example_images import per_photo_difference, raw_difference, shared_difference  # noqa: E402
-from sat_change.io import discover_masks, pair_images, read_image, scene_key  # noqa: E402
-from sat_change.metrics import rank_auc, segmentation_metrics  # noqa: E402
-from sat_change.model import SatelliteEncoder  # noqa: E402
-from sat_change.paths import ROOT
-from sat_change.postprocess import binary_mask  # noqa: E402
-from sat_change.runtime import load_model, score_pair  # noqa: E402
+from sat_change import evaluate, synthetic, train
+from sat_change.example_images import per_photo_difference, raw_difference, shared_difference
+from sat_change.io import discover_masks, pair_images, read_image, scene_key
+from sat_change.metrics import rank_auc, segmentation_metrics
+from sat_change.model import SatelliteEncoder
+from sat_change.paths import DATA_DOCS, ROOT
+from sat_change.postprocess import binary_mask
+from sat_change.runtime import load_model, score_pair
 
 TRAIN_SCENES = range(0, 8)
 HELDOUT_SCENES = range(8, 12)
+DEFAULT_RESULTS = DATA_DOCS / "synthetic_results.json"
 
 
 def compare_baselines(heldout: Path, checkpoint: Path) -> dict[str, dict[str, float]]:
     """Held-out metrics for the trained encoder and baselines, averaged over scenes.
 
     "trained" is the current method: one brightness stretch shared by both dates.
-    "trained_per_photo" is the same weights scored with each date stretched on its
-    own, which was the original flaw. "untrained" is the same architecture with
-    random weights. The three "diff" rows are plain colour differences with a
-    shared stretch, a per-photo stretch, and no stretch at all.
+    "trained_per_photo" is the same weights scored with each date stretched on its own, which was the
+    original flaw. "untrained" is the same architecture with random weights. The three "diff" rows are
+    plain colour differences with a shared stretch, a per-photo stretch, and no stretch at all.
     """
     masks = {scene_key(p): p for p in discover_masks(heldout)}
     trained = load_model(checkpoint)
     torch.manual_seed(0)
     random_encoder = SatelliteEncoder(4, 32, 128).eval()
+
     def network(model, stretch):
         return lambda b, a: score_pair(model, b, a, tile_size=96, overlap=16, stretch=stretch)[0]
 
@@ -91,15 +85,16 @@ def copy_scenes(src: Path, dst: Path, scenes, include_masks: bool) -> None:
             shutil.copy2(src / "images" / name, dst / "images" / name)
         if include_masks:
             (dst / "masks").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src / "masks" / scene_files(scene, "masks")[0], dst / "masks" / scene_files(scene, "masks")[0])
+            mask = scene_files(scene, "masks")[0]
+            shutil.copy2(src / "masks" / mask, dst / "masks" / mask)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--work", default=str(ROOT / "data" / "reproduce"), help="scratch directory for data and checkpoints")
-    parser.add_argument("--docs", default=str(ROOT / "docs" / "data"), help="where to write history.json and metrics.json")
-    args = parser.parse_args()
+    parser.add_argument("--results", default=str(DEFAULT_RESULTS), help="where to write the per-method averages")
+    args = parser.parse_args(argv)
 
     work = Path(args.work)
     synth = work / "synthetic"
@@ -110,8 +105,7 @@ def main() -> None:
         shutil.rmtree(d, ignore_errors=True)
 
     print("1/5 generating 12 synthetic scenes")
-    sys.argv = ["make_synthetic", "--output", str(synth), "--scenes", "12", "--size", "96", "--seed", "7"]
-    synthetic.main()
+    synthetic.main(["--output", str(synth), "--scenes", "12", "--size", "96", "--seed", "7"])
 
     print("2/5 splitting: scenes 0-7 for pretraining, 8-11 held out")
     copy_scenes(synth, train_dir, TRAIN_SCENES, include_masks=False)
@@ -135,17 +129,11 @@ def main() -> None:
     for name, summary in baselines.items():
         print(f"  {name:20s} AUROC={summary['auroc']:.3f}  F1={summary['f1']:.3f}  IoU={summary['iou']:.3f}")
 
-    docs = Path(args.docs)
-    docs.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(outputs / "history.json", docs / "history.json")
-    shutil.copy2(outputs / "metrics.json", docs / "metrics.json")
-    (docs / "baselines.json").write_text(json.dumps(baselines, indent=2))
-
-    print("rendering example images for the project page")
-    sys.argv = ["make_example_images", "--heldout", str(heldout_dir), "--checkpoint", str(outputs / "best.pt"),
-                "--output", str(docs.parent / "img"), "--data", str(docs)]
-    example_images.main()
-    print(f"done. wrote results to {docs}")
+    results = Path(args.results)
+    results.parent.mkdir(parents=True, exist_ok=True)
+    results.write_text(json.dumps(baselines, indent=2) + "\n")
+    print(f"wrote {results}")
+    print("Next: python -m sat_change tables   (updates the README table)")
 
 
 if __name__ == "__main__":

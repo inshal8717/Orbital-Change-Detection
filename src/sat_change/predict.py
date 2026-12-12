@@ -1,7 +1,7 @@
 """Run change detection on one registered before/after pair.
 
 Example:
-    python -m sat_change.predict --before a.tif --after b.tif \\
+    python -m sat_change predict --before a.tif --after b.tif \\
         --checkpoint outputs/pretrain/best.pt --output outputs/change.tif
 """
 

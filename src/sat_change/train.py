@@ -1,7 +1,7 @@
 """Contrastive (SimCLR-style) pretraining on unlabelled imagery.
 
 Example:
-    python -m sat_change.train --data data/synthetic/images --output outputs/pretrain --epochs 10
+    python -m sat_change train --data data/synthetic/images --output outputs/pretrain --epochs 10
 """
 
 from __future__ import annotations

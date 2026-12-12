@@ -6,22 +6,19 @@ import sys
 
 from sat_change.paths import ROOT
 
-DOCS = [ROOT / "README.md", ROOT / "docs" / "V2_RESULTS.md", ROOT / "docs" / "CASE_STUDIES.md",
-        ROOT / "docs" / "V2_EXPERIMENTS.md", ROOT / "docs" / "V2_IMPROVEMENT_SUMMARY.md", ROOT / "docs" / "DATA_SOURCES.md",
-        ROOT / "docs" / "case-studies.html"]
+DOCS = [ROOT / "README.md", *sorted((ROOT / "docs" / "research").glob("*.md"))]
 
 
 def test_result_tables_are_generated_from_the_result_files():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "render_tables.py"), "--check"],
-                            capture_output=True, text=True)
+    result = subprocess.run([sys.executable, "-m", "sat_change", "tables", "--check"],
+                            capture_output=True, text=True, cwd=ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_local_links_and_images_resolve():
     missing = []
     for doc in DOCS:
-        if not doc.exists():
-            continue
+        assert doc.exists(), f"document listed in the test is missing: {doc}"
         text = doc.read_text()
         targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'src="([^"]+)"', text)
         for target in targets:

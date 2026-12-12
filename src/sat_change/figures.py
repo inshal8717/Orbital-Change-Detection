@@ -13,8 +13,8 @@ Three kinds of figure, all written under docs/img/v2/:
             small JSON summary used to pick which panels to show.
 
 Usage:
-    python scripts/make_figures.py panels --config configs/baseline.json --seed 42 --split val
-    python scripts/make_figures.py pr
+    python -m sat_change figures panels --config configs/baseline.json --seed 42 --split val
+    python -m sat_change figures pr
 """
 
 from __future__ import annotations
@@ -113,8 +113,6 @@ def panels(args: argparse.Namespace) -> None:
         fig.tight_layout()
         fig.savefig(out_dir / f"{args.prefix}{args.split}_{scene.key}.jpg", pil_kwargs={"quality": 88})
         plt.close(fig)
-    (out_dir / f"{args.prefix}{args.split}_panels.json").write_text(json.dumps({
-        "config": config["name"], "seed": args.seed, "thresholds": thresholds, "scenes": summary}, indent=2) + "\n")
     for row in summary:
         print(f"{row['scene']:12s} network F1 {row['f1_trained']:.3f}   colour difference F1 {row['f1_diff_shared']:.3f}")
 

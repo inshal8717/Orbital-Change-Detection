@@ -8,8 +8,8 @@ Writes six PNGs and a small JSON file with the numbers shown in their captions:
     model_old          the same network with each photo stretched on its own (the old, flawed scaling)
     raw                colour difference on the raw values, with no stretching
 
-Usage (after scripts/reproduce_results.py has trained a checkpoint):
-    python scripts/make_example_images.py
+Usage (after `python -m sat_change reproduce` has trained a checkpoint):
+    python -m sat_change example-images
 """
 
 from __future__ import annotations
@@ -83,13 +83,12 @@ def mask_image(mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--heldout", default=str(ROOT / "data" / "reproduce" / "heldout"))
     parser.add_argument("--checkpoint", default=str(ROOT / "data" / "reproduce" / "outputs" / "best.pt"))
     parser.add_argument("--output", default=str(ROOT / "docs" / "img"))
-    parser.add_argument("--data", default=str(ROOT / "docs" / "data"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     heldout = Path(args.heldout)
     before_path, after_path = pair_images(heldout)[0]  # first held-out scene
@@ -130,9 +129,6 @@ def main() -> None:
         "model_old_f1": segmentation_metrics(old_mask, truth)["f1"],
         "raw_f1": segmentation_metrics(raw_mask, truth)["f1"],
     }
-    data = Path(args.data)
-    data.mkdir(parents=True, exist_ok=True)
-    (data / "example.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 
 

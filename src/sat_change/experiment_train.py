@@ -6,7 +6,7 @@ Reads the ``train`` section of a config in configs/ and runs
 scenes have no masks on disk.
 
 Usage:
-    python scripts/train_experiment.py --config configs/baseline.json --seed 42
+    python -m sat_change experiment-train --config configs/baseline.json --seed 42
 """
 
 from __future__ import annotations

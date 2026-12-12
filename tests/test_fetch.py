@@ -13,7 +13,7 @@ import pytest
 rasterio = pytest.importorskip("rasterio")
 from rasterio.transform import from_origin  # noqa: E402
 
-from sat_change.fetch import sentinel2 as fetch
+from sat_change import sentinel2 as fetch
 
 CRS = 32611
 TRANSFORM = from_origin(500000, 4000000, 10, 10)

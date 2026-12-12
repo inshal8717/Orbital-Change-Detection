@@ -11,8 +11,8 @@ a table is typed by hand. ``--check`` exits with an error when a block is out
 of date, which tests/test_docs.py uses.
 
 Usage:
-    python scripts/render_tables.py            # rewrite the blocks
-    python scripts/render_tables.py --check    # verify only
+    python -m sat_change tables                # rewrite the blocks
+    python -m sat_change tables --check        # verify only
 """
 
 from __future__ import annotations
@@ -34,6 +34,15 @@ LABELS = {
     "untrained": "Same network, untrained (random weights)",
 }
 ORDER = ["trained", "untrained", "diff_shared", "diff_raw"]
+SYNTHETIC_LABELS = {
+    "trained": "Trained network (shared stretch, current)",
+    "trained_per_photo": "Same trained network, old per-photo stretch",
+    "untrained": "Same network, untrained (random weights)",
+    "diff_shared": "Colour difference, shared stretch",
+    "diff_per_photo": "Colour difference, per-photo stretch",
+    "diff_raw": "Colour difference, raw values",
+}
+SYNTHETIC_ORDER = list(SYNTHETIC_LABELS)
 
 
 def load(name: str) -> dict:
@@ -185,8 +194,20 @@ def experiments(data: dict, **_) -> str:
                   "Validation PR-AUC", "Decision"], rows)
 
 
+def synthetic(data: dict, **_) -> str:
+    """Held-out synthetic scenes (pipeline check only): one row per method, written by ``reproduce``."""
+    rows = []
+    for method in SYNTHETIC_ORDER:
+        if method not in data:
+            continue
+        m = data[method]
+        rows.append([SYNTHETIC_LABELS[method], f"{m['auroc']:.3f}", f"{m['f1']:.3f}", f"{m['iou']:.3f}",
+                     f"{m['precision']:.3f}", f"{m['recall']:.3f}"])
+    return table(["Method", "AUROC", "F1", "IoU", "Precision", "Recall"], rows)
+
+
 RENDERERS = {f.__name__: f for f in (test_main, test_combined, test_otsu, test_scene_mean, val_main, val_thresholds, paired,
-                                     per_scene, case_studies, case_sites, case_fetch, experiments)}
+                                     per_scene, case_studies, case_sites, case_fetch, experiments, synthetic)}
 
 
 def render(text: str) -> str:
@@ -215,7 +236,7 @@ def main(argv: list[str] | None = None) -> None:
                 path.write_text(rendered)
                 print(f"updated {name}")
     if args.check and stale:
-        sys.exit(f"out-of-date result tables in: {', '.join(stale)}. Run python scripts/render_tables.py")
+        sys.exit(f"out-of-date result tables in: {', '.join(stale)}. Run python -m sat_change tables")
     if not stale:
         print("all result tables are up to date")
 

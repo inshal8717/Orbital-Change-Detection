@@ -3,7 +3,7 @@
 Sites, date windows and sources come from docs/data/case_studies.json. For each
 site this script:
 
-1. (with ``--fetch``) downloads the Sentinel-2 pair with scripts/fetch_sentinel2.py,
+1. (with ``--fetch``) downloads the Sentinel-2 pair with `python -m sat_change fetch-sentinel2`,
 2. runs ``sat_change.predict`` with the trained checkpoint and the model's
    validation-fitted threshold, writing the score map and mask to
    ``outputs/v2/<site>/``,
@@ -17,8 +17,8 @@ There is no ground-truth mask for these sites, so nothing here is a score. The
 numbers are the share of the scene each method marked and how far they agree.
 
 Usage:
-    python scripts/run_case_studies.py --fetch          # download, then run
-    python scripts/run_case_studies.py                  # run on data already in data/real
+    python -m sat_change case-studies --fetch           # download, then run
+    python -m sat_change case-studies                   # run on data already in data/real
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ DIFF_COLOUR = (0, 200, 255)      # cyan
 def fetch_command(site: dict, fetch: dict, output: Path) -> list[str]:
     lon, lat = site["center"]
     command = [
-        sys.executable, "-m", "sat_change.fetch.sentinel2",
+        sys.executable, "-m", "sat_change", "fetch-sentinel2",
         f"--center={lon},{lat}", "--size", str(site["size_km"]),
         "--before", site["before"], "--after", site["after"],
         "--scene", site["key"], "--output", str(output),
@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> None:
             "before_date": before_date,
             "after_date": after_date,
             "acquisitions": metadata.get("acquisitions"),
-            "fetch_command": " ".join(["python", "scripts/fetch_sentinel2.py", *fetch_command(site, spec["fetch"], Path("data/real"))[3:]]),
+            "fetch_command": " ".join(["python", "-m", "sat_change", "fetch-sentinel2", *fetch_command(site, spec["fetch"], Path("data/real"))[4:]]),
             "model_marked_fraction": float(masks["model"].mean()),
             "diff_marked_fraction": float(masks["diff"].mean()),
             "marked_by_both_fraction": float(both.mean()),
