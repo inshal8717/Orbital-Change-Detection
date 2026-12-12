@@ -5,7 +5,7 @@ worse, and pretraining does not help it: on the test scenes the same network wit
 higher. Section 6 below reports what changed after the model-improvement loop.
 
 Every number in a table on this page is generated from a result file in `docs/data/` by
-`scripts/render_tables.py`. A test fails if a table and its file disagree.
+`python -m sat_change tables`. A test fails if a table and its file disagree.
 
 ## 1. What was tested
 
@@ -295,21 +295,21 @@ colour-difference references).
 
 ```bash
 pip install -e ".[geo,test,figures]"
-python scripts/fetch_benchmark.py                                   # download OSCD, about 513 MB
-for seed in 42 43 44; do python scripts/train_experiment.py --config configs/baseline.json --seed $seed; done
-python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44               # validation only
-python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44 --split test \
+python -m sat_change fetch-oscd                                   # download OSCD, about 513 MB
+for seed in 42 43 44; do python -m sat_change experiment-train --config configs/baseline.json --seed $seed; done
+python -m sat_change experiment-eval --config configs/baseline.json --seeds 42 43 44               # validation only
+python -m sat_change experiment-eval --config configs/baseline.json --seeds 42 43 44 --split test \
     --rerun-reason "reproducing the published numbers"
-python scripts/make_figures.py pr
-python scripts/make_figures.py panels --config configs/baseline.json \
+python -m sat_change figures pr
+python -m sat_change figures panels --config configs/baseline.json \
     --results docs/data/v2_experiments/baseline.json --split val --prefix baseline_
-python scripts/render_tables.py
+python -m sat_change tables
 ```
 
 Training takes about 8 minutes per seed on a 2-core CPU. Checkpoints go to `outputs/v2/runs/`, which is not in git.
 
 The improved network (section 6) is reproduced the same way with `configs/pair_dense_t01.json` (about 15 minutes
-per seed) and `--output docs/data/v2_results_final.json` on the test pass. `bash scripts/run_queue.sh
+per seed) and `--output docs/data/v2_results_final.json` on the test pass. `for seed in 42 43 44; do python -m sat_change experiment-train --config configs/baseline.json --seed $seed; done  # previously run through a queue script
 pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44` trains the three seeds and can be re-run after an interruption:
 a resumed run gives the same weights as an uninterrupted one.
 
@@ -318,13 +318,13 @@ a resumed run gives the same weights as an uninterrupted one.
 On a fresh clone of the `v2` branch, with only the three OSCD archives copied in:
 
 - `pytest` passed (73 tests) and `ruff check .` was clean.
-- `python scripts/reproduce_results.py` ran. The synthetic results match the committed ones to seven decimal
+- `python -m sat_change reproduce` ran. The synthetic results match the committed ones to seven decimal
   places; the README's synthetic table is unchanged.
-- `python scripts/fetch_benchmark.py` rebuilt the benchmark folders and left the split file unchanged.
+- `python -m sat_change fetch-oscd` rebuilt the benchmark folders and left the split file unchanged.
 - Retraining `configs/baseline.json` with seed 42 gave the same final loss (1.21916), and
-  `scripts/evaluate_experiment.py` gave validation scores identical to the committed ones for all four methods. Training is
+  `python -m sat_change experiment-eval` gave validation scores identical to the committed ones for all four methods. Training is
   deterministic on this machine. A different CPU or PyTorch version may differ in the last digits.
-- `python scripts/render_tables.py --check` passed, and no tracked file is over 5 MB.
+- `python -m sat_change tables --check` passed, and no tracked file is over 5 MB.
 
 Not re-run on the fresh clone: the two pair-trained configurations (15 minutes per seed) and the test passes, which
 are limited to one per configuration.

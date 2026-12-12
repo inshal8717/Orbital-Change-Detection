@@ -53,13 +53,13 @@ def make_scene(rng: np.random.Generator, size: int, kind: int) -> tuple[np.ndarr
     return np.clip(before, 0, 1), np.clip(after, 0, 1), mask
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", default="data/synthetic")
     parser.add_argument("--scenes", type=int, default=12)
     parser.add_argument("--size", type=int, default=128)
     parser.add_argument("--seed", type=int, default=7)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     out = Path(args.output)
     images = out / "images"

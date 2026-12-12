@@ -14,9 +14,9 @@ records the pass in a ledger; a second test pass for the same config name is
 refused unless ``--rerun-reason`` explains it.
 
 Usage:
-    python scripts/train_experiment.py --config configs/baseline.json --seed 42
-    python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44
-    python scripts/evaluate_experiment.py --config configs/baseline.json --seeds 42 43 44 --split test
+    python -m sat_change experiment-train --config configs/baseline.json --seed 42
+    python -m sat_change experiment-eval --config configs/baseline.json --seeds 42 43 44
+    python -m sat_change experiment-eval --config configs/baseline.json --seeds 42 43 44 --split test
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def build_scorers(config: dict, seeds: list[int], runs: Path, methods: list[str]
         for seed in seeds:
             checkpoint = runs / config.get("checkpoint_from", config["name"]) / f"seed{seed}" / "best.pt"
             if not checkpoint.exists():
-                raise SystemExit(f"missing {checkpoint}; run scripts/train_experiment.py --config ... --seed {seed} first")
+                raise SystemExit(f"missing {checkpoint}; run `python -m sat_change experiment-train --config ... --seed {seed}` first")
             scorers["trained"][f"seed{seed}"] = network(load_model(checkpoint))
     if "untrained" in methods:
         scorers["untrained"] = {}

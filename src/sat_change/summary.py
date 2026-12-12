@@ -7,7 +7,7 @@ writes docs/data/v2_experiments/index.json, which the summary table in
 docs/research/V2_EXPERIMENTS.md is rendered from. No metric is typed by hand.
 
 Usage:
-    python scripts/summarize_experiments.py
+    python -m sat_change summary
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def fmt(s: dict) -> str:
     return f"{s['mean']:.3f} ± {s['std']:.3f}" if s["n"] > 1 else f"{s['mean']:.3f}"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     log = json.loads((FOLDER / "log.json").read_text())
     rows = []
     for entry in log["experiments"]:

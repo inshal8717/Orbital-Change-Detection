@@ -8,8 +8,6 @@ learns what satellite images look like from **unlabelled** photos, then compares
 the two photos. It has only been tested on urban change (new buildings, roads, construction); other kinds of change
 such as deforestation or flooding have not been tested.
 
-**Project page (pictures, results, glossary):** https://inshal8717.github.io/Orbital-Change-Detection/
-
 > **Status: a research project.** Tested on real data in v2 (OSCD, 24 Sentinel-2 scene pairs with change masks).
 > The original network loses clearly to a plain colour difference there. An improved version, trained on
 > before/after pairs without labels, is better than the colour difference on most city scenes but fails on
@@ -35,13 +33,13 @@ Output: a per-pixel change score map and a binary change mask. It says *where* s
 
 | Goal | Command | Time |
 | --- | --- | --- |
-| Check the install on synthetic data | `pip install -e ".[geo,test,lint,dashboard]"` then `python scripts/demo.py --synthetic` | ~1 min |
-| Your own before/after pair | `python -m sat_change.predict --before b.tif --after a.tif --checkpoint outputs/demo/best.pt --output out.tif` | seconds |
+| Check the install on synthetic data | `pip install -e ".[geo,test,lint,dashboard]"` then `python -m sat_change demo --synthetic` | ~1 min |
+| Your own before/after pair | `python -m sat_change predict --before b.tif --after a.tif --checkpoint outputs/demo/best.pt --output out.tif` | seconds |
 | Reproduce the real-data results | see "Reproduce the real-data results" below | ~70 min |
-| Interactive dashboard | `streamlit run app.py` | - |
+| Interactive dashboard | `python -m sat_change dashboard` | - |
 
-A checkpoint is needed for your own pair. Train one with `scripts/demo.py` or `scripts/train_experiment.py`; checkpoints are not
-stored in the repository. Details are under "Quick start" and "Real satellite data".
+A checkpoint is needed for your own pair. Train one with `python -m sat_change demo` or `python -m sat_change experiment-train`.
+Checkpoints are written to `outputs/` and are not stored in the repository. Details are under "Quick start" and "Real satellite data".
 
 **Result in one line:** on real data the improved network beats the old one but not a plain colour difference
 (pooled test F1 0.185 against 0.270). Use it as a research baseline, not a product.
@@ -61,8 +59,9 @@ marks some extra pixels.
 ## Results on held-out synthetic scenes (pipeline check only, not real-world)
 
 The network was pretrained on scenes 0–7 and scored on scenes 8–11, which it never saw. Every method uses the same
-scenes and the same per-scene Otsu cut-off. Reproduce with `python scripts/reproduce_results.py`.
+scenes and the same per-scene Otsu cut-off. Reproduce with `python -m sat_change reproduce`.
 
+<!-- v2:synthetic file=synthetic_results.json -->
 | Method | AUROC | F1 | IoU | Precision | Recall |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Trained network (shared stretch, current) | 0.999 | 0.739 | 0.588 | 0.588 | 1.000 |
@@ -71,10 +70,11 @@ scenes and the same per-scene Otsu cut-off. Reproduce with `python scripts/repro
 | Colour difference, shared stretch | 1.000 | 0.999 | 0.999 | 0.999 | 1.000 |
 | Colour difference, per-photo stretch | 0.740 | 0.240 | 0.138 | 0.144 | 0.757 |
 | Colour difference, raw values | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+<!-- /v2 -->
 
 How to read it: AUROC is a score from 0 to 1 for how well a method ranks truly changed pixels above unchanged ones.
 0.5 is the same as guessing and 1.0 is perfect. F1 and IoU score the final changed/unchanged map the same way. The
-project page has a glossary.
+
 
 **What was wrong, and the fix.** The code used to stretch each photo's brightness using that photo's own percentiles
 (`normalize_reflectance`). A large change in one photo shifts its stretch, so the whole scene looked different from the
@@ -160,21 +160,22 @@ by the colour difference. Contains modified Copernicus Sentinel data.*
 
 Both methods find the solar plant and the Expo site. Both miss most of the new mirror field at the solar park, where
 the change is low in contrast. Write-up with sources: [`docs/research/CASE_STUDIES.md`](docs/research/CASE_STUDIES.md). A before/after
-slider is on the project page (`docs/case-studies.html`).
+slider is not published (see the case-study write-up).
 
 ### Reproduce the real-data results
 
 ```bash
 pip install -e ".[geo,fetch,test,figures]"
-python scripts/fetch_benchmark.py                                           # OSCD, about 513 MB
-bash scripts/run_queue.sh baseline:42 baseline:43 baseline:44 \
-    pair_dense_t01:42 pair_dense_t01:43 pair_dense_t01:44                   # about 70 minutes on 2 CPU cores
-python scripts/evaluate_experiment.py --config configs/pair_dense_t01.json --seeds 42 43 44        # validation scenes only
-python scripts/run_case_studies.py --fetch                                  # UAE sites
-python scripts/render_tables.py --check                                  # tables match the result files
+python -m sat_change fetch-oscd                                           # OSCD, about 513 MB
+for seed in 42 43 44; do python -m sat_change experiment-train --config configs/baseline.json --seed $seed; done
+for seed in 42 43 44; do python -m sat_change experiment-train --config configs/pair_dense_t01.json --seed $seed; done
+# about 70 minutes on 2 CPU cores
+python -m sat_change experiment-eval --config configs/pair_dense_t01.json --seeds 42 43 44        # validation scenes only
+python -m sat_change case-studies --fetch                                  # UAE sites
+python -m sat_change tables --check                                  # tables match the result files
 ```
 
-`evaluate_v2.py` never opens a test file unless `--split test` is given, and it records every test pass in
+`experiment-eval` never opens a test file unless `--split test` is given, and it records every test pass in
 `docs/data/v2_test_ledger.json`.
 
 ## Architecture
@@ -205,23 +206,23 @@ Requires Python 3.10 or newer. CPU is enough.
 pip install -e ".[geo,test,lint,dashboard]"
 
 # Smoke test: 2 epochs on 8 synthetic scenes, about a minute on CPU
-python scripts/demo.py --synthetic
+python -m sat_change demo --synthetic
 
-# Full held-out experiment and the project page data (a few minutes on CPU)
-python scripts/reproduce_results.py
-python scripts/build_site.py      # writes docs/index.html
+# Held-out synthetic experiment (a few minutes on CPU); writes docs/data/synthetic_results.json
+python -m sat_change reproduce
+python -m sat_change tables       # regenerates the README table from that file
 
 # Interactive dashboard at http://localhost:8501
-streamlit run app.py
+python -m sat_change dashboard
 ```
 
-Running `scripts/demo.py` on its own (without `--synthetic`) uses `data/real` when it holds image pairs and masks, and
+Running `python -m sat_change demo` on its own (without `--synthetic`) uses `data/real` when it holds image pairs and masks, and
 generates synthetic data otherwise.
 
 ### Run change detection on your own pair
 
 ```bash
-python -m sat_change.predict \
+python -m sat_change predict \
   --before before.tif --after after.tif \
   --checkpoint outputs/demo/best.pt \
   --output outputs/change.tif
@@ -249,12 +250,12 @@ integer scale (`0..10000`).
 
 ## Real satellite data
 
-`scripts/fetch_sentinel2.py` downloads Sentinel-2 L2A surface reflectance from Microsoft Planetary Computer. It needs
+`python -m sat_change fetch-sentinel2` downloads Sentinel-2 L2A surface reflectance from Microsoft Planetary Computer. It needs
 no account or API key, and it co-registers both dates onto one 10 m UTM grid. Install the extras first with
 `pip install -e ".[fetch]"`.
 
 ```bash
-python scripts/fetch_sentinel2.py \
+python -m sat_change fetch-sentinel2 \
   --center=-115.2,36.1 \
   --size 6 \
   --before 2023-01-01/2023-03-31 \
@@ -339,7 +340,7 @@ Not done yet:
 - **More baselines and a bigger evaluation.** Add NDVI/NDBI/NDWI differences and a small supervised U-Net trained on
   the same scenes, and build a larger, more varied validation and test set.
 - **The untested experiments** listed at the end of [`docs/research/V2_EXPERIMENTS.md`](docs/research/V2_EXPERIMENTS.md).
-- **Demo.** `app.py` exists. A before/after slider with the marks on top, as on the case-study page, would make it
+- **Demo.** The dashboard exists. A before/after slider with the marks on top, as on the case-study page, would make it
   easier to show.
 
 ## Where this approach could beat labelled imagery
@@ -378,10 +379,10 @@ This is a research baseline, not an operational product.
 - The model outputs a binary change mask. It does not identify the type of change.
 - Inputs must already be co-registered at pixel level. Misalignment produces false positives.
 - `sat_change.train` does not read manifests or splits. The benchmark split is enforced by the folder layout that
-  `scripts/fetch_benchmark.py` writes; the synthetic held-out split is set up by `scripts/reproduce_results.py`.
+  `python -m sat_change fetch-oscd` writes; the synthetic held-out split is set up by `python -m sat_change reproduce`.
 - `best.pt` is the checkpoint with the lowest training loss. It is not chosen on held-out data.
 - Pretraining uses every image under the data root, including scenes you later evaluate on, unless you split them
-  as the benchmark and reproduction scripts do.
+  as the benchmark and reproduction commands do.
 
 ## Tests and lint
 
@@ -394,12 +395,12 @@ python -m pytest -q --cov=sat_change
 
 CI runs lint, type check and tests (with a coverage floor) on every push and pull request, on Python 3.10 and 3.12 (`.github/workflows/ci.yml`). The suite has 83
 tests, including an end-to-end run on tiny synthetic data that finishes in a few seconds on a CPU, checks that
-the project page builds, loads no scripts, and matches the committed results, and checks that every v2 result table
+the generated tables match the committed results, and checks that every v2 result table
 matches its result file and that no scene sits in two splits.
 
 ## Dashboard
 
-`streamlit run app.py` lets you choose a checkpoint from `outputs/`, upload a before/after pair (`.npy` or GeoTIFF),
+`python -m sat_change dashboard` lets you choose a checkpoint from `outputs/`, upload a before/after pair (`.npy` or GeoTIFF),
 and optionally upload a mask. It shows the inputs, the dense change heatmap, the binary mask, the threshold and the
 changed fraction. With a mask, it also shows IoU, F1, precision, recall and AUROC. GeoTIFF inputs with CRS metadata
 get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally only, and is not hosted.
@@ -407,24 +408,26 @@ get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally on
 ## Project layout
 
 ```text
-src/sat_change/
-  io, data, model, train, metrics, postprocess, baselines, runtime, predict, evaluate   core library
-  benchmark, protocol          benchmark splits; thresholds, metrics and paired comparisons
-  synthetic.py                 synthetic scene generator
-  fetch/                       sentinel2 (Planetary Computer download), oscd (benchmark download)
-  experiments/                 training, evaluate, case_studies, tables, figures, summary, reproduce, demo
-  site/                        build (project page), case_studies_page (slider page)
-  paths.py                     repository paths
-scripts/            one-line wrappers: `python scripts/<name>.py` runs the matching module in src/sat_change
-                    (e.g. `python -m sat_change.experiments.evaluate --help`), plus run_queue.sh
-configs/            one JSON file per experiment configuration
-app.py              Streamlit dashboard
-docs/               published project pages (index.html, case-studies.html), data/ and img/
-docs/research/      v2 plan, results, experiment log, case studies, data sources
-tests/              unit tests and an end-to-end smoke test
+src/sat_change/          the package; every module is one function area
+  __main__.py            the single command line: python -m sat_change <command>
+  dashboard.py           Streamlit page (thin layer over detect.py)
+  detect.py              checkpoint + two images -> score, mask, metrics (used by the dashboard and tests)
+
+  Core: io, data, model, train, runtime, predict, evaluate, postprocess, metrics, protocol, benchmark,
+        baselines, synthetic, paths
+  Data: oscd (OSCD benchmark download), sentinel2 (UAE imagery download)
+  Experiments: experiment_train, experiment_eval, reproduce, demo
+  Reporting: tables, figures, summary, case_studies, example_images
+configs/                 one JSON file per experiment configuration
+tests/                   unit tests, the synthetic end-to-end test, and the dashboard test
+docs/                    README images (img/), result data the tables are generated from (data/),
+                         and the experiment log, plan and case-study write-up (research/)
+data/                    local inputs (not tracked): benchmark, real, synthetic, reproduce
+outputs/                 local checkpoints and run logs (not tracked)
 ```
 
-Logic lives in `src/` so it can be imported and tested. Scripts contain no logic.
+Logic lives in `src/` so it can be imported and tested. Each command's options are shown by
+`python -m sat_change <command> --help`.
 
 ## License
 

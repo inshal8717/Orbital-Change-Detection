@@ -3,10 +3,6 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 /data/
-outputs/*
-!outputs/.gitkeep
-
-
-# v2 benchmark download (OSCD). Raw archives and converted scenes stay out of git.
-/data/benchmark/
+/outputs/
+.coverage
 *.egg-info/

@@ -4,7 +4,6 @@ Uses tiny sizes so it runs on CPU in seconds.
 """
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -17,12 +16,11 @@ from sat_change import evaluate, predict, train  # noqa: E402
 from sat_change import synthetic as make_synthetic
 
 
-def test_full_pipeline_on_synthetic_data(tmp_path: Path, monkeypatch):
+def test_full_pipeline_on_synthetic_data(tmp_path: Path):
     data = tmp_path / "data"
     outputs = tmp_path / "outputs"
 
-    monkeypatch.setattr(sys, "argv", ["make_synthetic", "--output", str(data), "--scenes", "3", "--size", "40"])
-    make_synthetic.main()
+    make_synthetic.main(["--output", str(data), "--scenes", "3", "--size", "40"])
     assert len(list((data / "masks").glob("*.npy"))) == 3
 
     # Train on the dataset root, which contains masks/: they must be ignored.

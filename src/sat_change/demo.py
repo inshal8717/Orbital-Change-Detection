@@ -1,42 +1,37 @@
-"""One-command end-to-end demo: generate or use data, pretrain briefly, evaluate.
+"""Quick end-to-end smoke test: generate or use data, pretrain briefly, evaluate.
 
-Uses real data from ``data/real`` when it contains image pairs and masks;
-otherwise generates synthetic scenes. Runs from any working directory.
+Uses real data from ``data/real`` when it contains image pairs and masks; otherwise generates synthetic
+scenes. This is a check that the pipeline runs, not a measure of accuracy.
+
+Usage (from the repo root):
+    python -m sat_change demo --synthetic     # always synthetic, about a minute on CPU
+    python -m sat_change demo                 # real data if present, otherwise synthetic
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import subprocess
-import sys
 
-from sat_change.paths import ROOT
+from sat_change import evaluate, synthetic, train
+from sat_change.io import discover_masks, pair_images
+from sat_change.paths import DATA, ROOT
 
-REAL_ROOT = ROOT / "data" / "real"
-SYNTH_ROOT = ROOT / "data" / "synthetic"
+REAL_ROOT = DATA / "real"
+SYNTH_ROOT = DATA / "synthetic"
 DEMO_OUT = ROOT / "outputs" / "demo"
-
-
-def run(*args: str) -> None:
-    """Run a Python command from the repo root, with ``src/`` importable even if the package isn't installed."""
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(ROOT / "src"), os.environ.get("PYTHONPATH")]))}
-    subprocess.run([sys.executable, *args], check=True, cwd=ROOT, env=env)
 
 
 def has_real_data() -> bool:
     """True when ``data/real`` has at least one image pair and at least one mask."""
-    from sat_change.io import discover_masks, pair_images
-
     return REAL_ROOT.is_dir() and bool(pair_images(REAL_ROOT)) and bool(discover_masks(REAL_ROOT))
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--real", action="store_true", help="use data/real (requires image pairs and masks)")
     mode.add_argument("--synthetic", action="store_true", help="always generate fresh synthetic scenes")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     use_real = args.real or (not args.synthetic and has_real_data())
     if use_real:
@@ -45,31 +40,28 @@ def main() -> None:
     else:
         data_root = SYNTH_ROOT
         print("Generating synthetic data...")
-        run("-m", "sat_change.synthetic", "--output", str(SYNTH_ROOT), "--scenes", "8", "--size", "96")
+        synthetic.main(["--output", str(SYNTH_ROOT), "--scenes", "8", "--size", "96"])
 
     # Synthetic data keeps imagery in images/; real data is already per-scene.
     images_dir = data_root if use_real else data_root / "images"
     print(f"Pretraining on {images_dir}...")
-    run(
-        "-m", "sat_change.train",
+    train.main([
         "--data", str(images_dir),
         "--output", str(DEMO_OUT),
         "--epochs", "2",
         "--samples-per-epoch", "128",
         "--batch-size", "16",
         "--patch-size", "48",
-    )
+    ])
 
-    # Masks are found recursively, so both the flat synthetic layout and the
-    # per-scene real layout are covered.
+    # Masks are found recursively, so both the flat synthetic layout and the per-scene real layout work.
     print(f"Evaluating on {data_root} with masks found under it...")
-    run(
-        "-m", "sat_change.evaluate",
+    evaluate.main([
         "--images", str(data_root),
         "--masks", str(data_root),
         "--checkpoint", str(DEMO_OUT / "best.pt"),
         "--output", str(DEMO_OUT / "metrics.json"),
-    )
+    ])
 
 
 if __name__ == "__main__":

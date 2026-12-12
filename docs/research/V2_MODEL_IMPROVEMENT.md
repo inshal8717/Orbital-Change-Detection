@@ -38,7 +38,7 @@ For each iteration:
    the change most likely to help given the failure panels.
 3. **Write the hypothesis first** in the log: what you expect, and what result would make you discard it.
 4. **Implement the change** in a branch-local commit, with the config saved under `configs/`.
-5. **Train or score on `train` and `val` only.** Use `scripts/evaluate_experiment.py` with `--split val`. Do not pass
+5. **Train or score on `train` and `val` only.** Use `python -m sat_change experiment-eval` with `--split val`. Do not pass
    `--split test`.
 6. **Compare** with the current best kept configuration on the primary metric. Use the same threshold rule, and also
    report the validation threshold value.

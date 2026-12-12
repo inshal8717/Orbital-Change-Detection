@@ -21,7 +21,7 @@ are the test split, and ``--n-val`` scenes are drawn from the official training
 scenes with ``--seed``.
 
 Usage (from the repo root; needs the ``geo`` extra for rasterio):
-    python scripts/fetch_benchmark.py
+    python -m sat_change fetch-oscd
 """
 
 from __future__ import annotations
