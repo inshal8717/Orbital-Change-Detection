@@ -12,13 +12,18 @@ from typing import Any
 
 import numpy as np
 
-from sat_change.io import read_image
-from sat_change.metrics import rank_auc, segmentation_metrics
-from sat_change.model import SatelliteEncoder
-from sat_change.postprocess import binary_mask
-from sat_change.runtime import score_pair
+from sat_change.data.io import read_image
+from sat_change.evaluation.metrics import rank_auc, segmentation_metrics
+from sat_change.evaluation.postprocess import binary_mask
+from sat_change.models import baselines
+from sat_change.models.encoder import SatelliteEncoder
+from sat_change.models.head import SiameseChange
+from sat_change.models.inference import score_pair
+from sat_change.models.pretrained import SSL4EO_BANDS
 
 MAX_MAP_POINTS = 5000
+WHOLE_SCENE_PIXELS = 2_000_000  # up to this size a head scores the scene in one piece, as it was fitted
+DEFAULT_HEAD_THRESHOLD = 0.5
 
 
 @dataclass(frozen=True)
@@ -41,7 +46,7 @@ class Detection:
 
 
 def run_detection(
-    model: SatelliteEncoder,
+    model: SatelliteEncoder | SiameseChange,
     before_path: str | Path,
     after_path: str | Path,
     *,
@@ -49,11 +54,42 @@ def run_detection(
     overlap: int = 32,
     threshold: float | None = None,
 ) -> Detection:
-    """Score a pair in tiles and threshold it. ``threshold=None`` uses Otsu's method on the score."""
+    """Score a pair and threshold it. ``threshold=None`` uses Otsu's method on an encoder's score, and the release
+    threshold (else 0.5) on a head's probability."""
+    if isinstance(model, SiameseChange):
+        return _run_head(model, before_path, after_path, tile_size, overlap, threshold)
     score, profile = score_pair(model, before_path, after_path, tile_size=tile_size, overlap=overlap)
     mask, used = binary_mask(score, threshold)
     before, _ = read_image(before_path)
     after, _ = read_image(after_path)
+    return Detection(before=before, after=after, score=score, mask=mask, threshold=used, profile=profile)
+
+
+def _run_head(model: SiameseChange, before_path, after_path, tile_size: int, overlap: int, threshold: float | None) -> Detection:
+    before, profile = read_image(before_path)
+    after, _ = read_image(after_path)
+    if before.shape[0] != len(SSL4EO_BANDS):
+        raise ValueError(f"this model needs the {len(SSL4EO_BANDS)} Sentinel-2 bands in the order {', '.join(SSL4EO_BANDS)}; "
+                         f"the image has {before.shape[0]} bands")
+    device = next(model.parameters()).device.type
+    if before.shape[1] * before.shape[2] <= WHOLE_SCENE_PIXELS:
+        score = model.score_full(before, after, device)
+    else:
+        score = model.score(before, after, device, tile_size, overlap)
+    if threshold is None:
+        threshold = model.default_threshold if model.default_threshold is not None else DEFAULT_HEAD_THRESHOLD
+    mask, used = binary_mask(score, threshold)
+    return Detection(before=before, after=after, score=score, mask=mask, threshold=used, profile=profile)
+
+
+def run_difference_detection(before_path: str | Path, after_path: str | Path, *, threshold: float | None = None) -> Detection:
+    """The classical fallback, no network: per-pixel distance between the raw values. ``None`` uses Otsu's method."""
+    before, profile = read_image(before_path)
+    after, _ = read_image(after_path)
+    if before.shape != after.shape:
+        raise ValueError(f"before/after shapes differ: {before.shape} vs {after.shape}; coregister first")
+    score = baselines.raw_difference(before, after)
+    mask, used = binary_mask(score, threshold)
     return Detection(before=before, after=after, score=score, mask=mask, threshold=used, profile=profile)
 
 

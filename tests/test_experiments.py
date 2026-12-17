@@ -10,9 +10,10 @@ import pytest
 
 pytest.importorskip("torch")
 
-from sat_change import experiment_eval as evaluate  # noqa: E402
-from sat_change import experiment_train as training  # noqa: E402
-from sat_change import oscd, tables  # noqa: E402
+from sat_change.data import oscd  # noqa: E402
+from sat_change.evaluation import experiment as evaluate  # noqa: E402
+from sat_change.evaluation import tables  # noqa: E402
+from sat_change.training import experiment as training  # noqa: E402
 
 
 def test_run_dir_and_train_args():
@@ -76,7 +77,7 @@ def test_oscd_read_mask_rejects_unexpected_values(tmp_path):
 
 def test_figure_helpers():
     pytest.importorskip("matplotlib")
-    from sat_change import figures
+    from sat_change.evaluation import figures
 
     pred = np.array([[True, True], [False, False]])
     truth = np.array([[True, False], [True, False]])

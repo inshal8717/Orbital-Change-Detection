@@ -16,6 +16,11 @@ such as deforestation or flooding have not been tested.
 > about real-world accuracy. Every results section below is labelled **synthetic** or **real data**. Earlier figures
 > in this repository (AUROC 0.98) were measured on the training scenes and are withdrawn.
 
+> **v3 (supervised, not label-free):** a frozen SSL4EO-S12 encoder with a small trained change head reaches a pooled
+> F1 of about 0.53 on the 10 OSCD test scenes against 0.33 for the best plain colour difference, and wins every test
+> scene. It uses labels and 13 bands, so it answers a different question from the self-supervised work above. See
+> [the results](docs/research/FOUNDATION_RESULTS.md) for what this does and does not show.
+
 ## What the project does and how to run it
 
 **Task.** Input: two co-registered Sentinel-2 images (bands B02, B03, B04, B08, 10 m) of one place at two dates.
@@ -177,6 +182,40 @@ python -m sat_change tables --check                                  # tables ma
 
 `experiment-eval` never opens a test file unless `--split test` is given, and it records every test pass in
 `docs/data/v2_test_ledger.json`.
+
+## Frozen pretrained encoder with a supervised head (v3)
+
+The v2 results above show the self-supervised network losing to a plain colour difference. v3 asks a different
+question: does a **supervised** model built on a public pretrained encoder beat the best simple baseline? The encoder is
+the SSL4EO-S12 ResNet-50 (13 Sentinel-2 bands, CC-BY-4.0 weights), kept frozen. A small head (about 0.4 million
+parameters) is trained on the OSCD masks of the 14 development scenes. Every method is cut with one threshold rule fitted
+on development scenes only, the 10 test scenes were scored once, and the success rule was fixed beforehand.
+
+<!-- v2:foundation_table file=foundation_results.json split=test -->
+| Method | Pooled F1 | Mean scene F1 | AUROC | PR-AUC | Oracle F1 (upper bound) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Colour difference, raw values (the bar) | 0.329 | 0.219 | 0.760 | 0.291 | 0.332 |
+| Colour difference, shared stretch | 0.261 | 0.219 | 0.738 | 0.214 | 0.271 |
+| Frozen SSL4EO-S12 encoder + head | 0.528 ± 0.015 | 0.412 ± 0.012 | 0.890 ± 0.009 | 0.552 ± 0.008 | 0.552 ± 0.003 |
+| Same architecture, random encoder weights | 0.390 ± 0.006 | 0.328 ± 0.006 | 0.865 ± 0.006 | 0.410 ± 0.017 | 0.442 ± 0.005 |
+<!-- /v2 -->
+
+The pretrained head's interval against the raw colour difference stays above zero for all three seeds. The gain over a
+random-weight encoder is clear on the development scenes but not provable on the test scenes. Details, caveats and the
+development results are in [docs/research/FOUNDATION_RESULTS.md](docs/research/FOUNDATION_RESULTS.md); the plan is in
+[docs/research/FOUNDATION_PLAN.md](docs/research/FOUNDATION_PLAN.md).
+
+```bash
+python -m sat_change fetch-oscd --supervised                       # 13 bands + development-scene masks (about 2 GB)
+python -m sat_change fit-head --config configs/head_ssl4eo.json --variant pretrained    # about 50 minutes on 2 CPU cores
+python -m sat_change fit-head --config configs/head_ssl4eo.json --variant random        # the ablation
+python -m sat_change eval-head --config configs/head_ssl4eo.json --split dev            # development scores, no test scene
+python -m sat_change eval-head --config configs/head_ssl4eo.json --split test           # the single test pass
+python -m sat_change export-head --config configs/head_ssl4eo.json                      # package one head for release
+```
+
+`notebooks/kaggle_fit_head.ipynb` runs the same commands on a GPU notebook. Future work: Prithvi-EO-2.0 as a second
+encoder, fine-tuning the encoder, and other labelled Sentinel-2 change datasets if a clearly licensed one appears.
 
 ## Architecture
 
@@ -378,7 +417,7 @@ This is a research baseline, not an operational product.
   UAE case studies apply the thresholds across that gap and are not scored.
 - The model outputs a binary change mask. It does not identify the type of change.
 - Inputs must already be co-registered at pixel level. Misalignment produces false positives.
-- `sat_change.train` does not read manifests or splits. The benchmark split is enforced by the folder layout that
+- `sat_change.training.pretrain` does not read manifests or splits. The benchmark split is enforced by the folder layout that
   `python -m sat_change fetch-oscd` writes; the synthetic held-out split is set up by `python -m sat_change reproduce`.
 - `best.pt` is the checkpoint with the lowest training loss. It is not chosen on held-out data.
 - Pretraining uses every image under the data root, including scenes you later evaluate on, unless you split them
@@ -400,7 +439,8 @@ matches its result file and that no scene sits in two splits.
 
 ## Dashboard
 
-`python -m sat_change dashboard` lets you choose a checkpoint from `outputs/`, upload a before/after pair (`.npy` or GeoTIFF),
+`python -m sat_change dashboard` lets you choose a method: a trained checkpoint from `outputs/` (a self-supervised encoder or a v3
+head, which needs 13-band input), or a plain colour difference that needs no model. Upload a before/after pair (`.npy` or GeoTIFF),
 and optionally upload a mask. It shows the inputs, the dense change heatmap, the binary mask, the threshold and the
 changed fraction. With a mask, it also shows IoU, F1, precision, recall and AUROC. GeoTIFF inputs with CRS metadata
 get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally only, and is not hosted.
@@ -408,23 +448,29 @@ get a map of changed pixels and GeoTIFF downloads. The dashboard runs locally on
 ## Project layout
 
 ```text
-src/sat_change/          the package; every module is one function area
-  __main__.py            the single command line: python -m sat_change <command>
-  dashboard.py           Streamlit page (thin layer over detect.py)
-  detect.py              checkpoint + two images -> score, mask, metrics (used by the dashboard and tests)
-
-  Core: io, data, model, train, runtime, predict, evaluate, postprocess, metrics, protocol, benchmark,
-        baselines, synthetic, paths
-  Data: oscd (OSCD benchmark download), sentinel2 (UAE imagery download)
-  Experiments: experiment_train, experiment_eval, reproduce, demo
-  Reporting: tables, figures, summary, case_studies, example_images
-configs/                 one JSON file per experiment configuration
-tests/                   unit tests, the synthetic end-to-end test, and the dashboard test
-docs/                    README images (img/), result data the tables are generated from (data/),
-                         and the experiment log, plan and case-study write-up (research/)
-data/                    local inputs (not tracked): benchmark, real, synthetic, reproduce
-outputs/                 local checkpoints and run logs (not tracked)
+src/sat_change/
+  data/          loading, splitting and writing imagery and masks
+    io, scenes (benchmark splits), pairs (training pairs), oscd, sentinel2, synthetic
+  models/        networks and scorers; no training code
+    encoder, checkpoint (load a checkpoint), inference (tiled scoring), baselines (colour differences)
+  training/      fits weights
+    pretrain (self-supervised), experiment (one config, one seed)
+  evaluation/    metrics, thresholds, comparisons, reports
+    metrics, protocol, postprocess, experiment, single, tables, figures, summary
+  __main__.py    the single command line: python -m sat_change <command>
+  dashboard.py   Streamlit page (thin layer over detect.py)
+  detect.py      checkpoint + two images -> score, mask, metrics (used by the dashboard and tests)
+  predict.py, demo.py, reproduce.py, case_studies.py, example_images.py, paths.py
+configs/         one JSON file per experiment configuration
+tests/           unit tests, the synthetic end-to-end test, the dashboard test and a layout test
+docs/            README images (img/), result data the tables are generated from (data/),
+                 and the experiment log, plan and case-study write-up (research/)
+data/            local inputs (not tracked): benchmark, real, synthetic, reproduce
+outputs/         local checkpoints and run logs (not tracked)
 ```
+
+Imports run one way: `data` imports nothing from the other subpackages, `models` may import `data`, `training` and
+`evaluation` may import `models` and `data`, and `training` and `evaluation` never import each other. A test enforces it.
 
 Logic lives in `src/` so it can be imported and tested. Each command's options are shown by
 `python -m sat_change <command> --help`.

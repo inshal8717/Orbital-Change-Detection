@@ -17,12 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
-from .io import discover_masks, pair_images, read_image, scene_key
-from .metrics import rank_auc, segmentation_metrics
-from .postprocess import binary_mask
-from .runtime import default_device, load_model, score_pair
+from sat_change.data.io import discover_masks, pair_images, read_image, scene_key
+from sat_change.evaluation.metrics import rank_auc, segmentation_metrics
+from sat_change.evaluation.postprocess import binary_mask
+from sat_change.models.checkpoint import default_device, load_model
+from sat_change.models.inference import score_pair
 
-log = logging.getLogger("sat_change.evaluate")
+log = logging.getLogger("sat_change.evaluation.single")
 METRIC_KEYS = ("iou", "f1", "precision", "recall", "accuracy", "auroc")
 
 

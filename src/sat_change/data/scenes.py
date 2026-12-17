@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
-from .io import discover_images, discover_masks, pair_images, scene_key
+from sat_change.data.io import discover_images, discover_masks, pair_images, scene_key
 
 SPLIT_NAMES = ("train", "val", "test")
 
@@ -91,3 +91,15 @@ def split_scenes(root: str | Path, split: str, splits: dict[str, list[str]] | No
 def training_images(root: str | Path) -> list[Path]:
     """Imagery of the train split only. Masks are never returned."""
     return discover_images(Path(root) / "train")
+
+
+def development_scenes(root: str | Path, splits: dict[str, list[str]] | None = None) -> list[Scene]:
+    """The train and validation scenes together (the 14 development scenes), each with its mask.
+
+    Only the supervised benchmark folder has train masks. A missing mask is an error, and the test split is never read.
+    """
+    scenes = split_scenes(root, "train", splits) + split_scenes(root, "val", splits)
+    missing = [s.key for s in scenes if s.mask is None]
+    if missing:
+        raise ValueError(f"no mask for {missing}; build the folder with `python -m sat_change fetch-oscd --supervised`")
+    return sorted(scenes, key=lambda s: s.key)

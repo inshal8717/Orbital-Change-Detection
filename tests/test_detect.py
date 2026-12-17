@@ -6,15 +6,15 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from sat_change.detect import Detection, changed_points, display_rgb, evaluate_against, geotiff_bytes, run_detection  # noqa: E402
-from sat_change.model import SatelliteEncoder  # noqa: E402
-from sat_change.runtime import load_model  # noqa: E402
+from sat_change.models.checkpoint import load_model
+from sat_change.models.encoder import SatelliteEncoder  # noqa: E402
 
 SIZE = 40
 
 
 @pytest.fixture
 def checkpoint(tmp_path):
-    """A tiny encoder saved in the same format ``sat_change.train`` writes."""
+    """A tiny encoder saved in the same format ``sat_change.training.pretrain`` writes."""
     torch.manual_seed(0)
     config = {"bands": 4, "width": 8, "projection_dim": 16}
     model = SatelliteEncoder(config["bands"], config["width"], config["projection_dim"])
@@ -90,3 +90,74 @@ def test_map_points_are_subsampled_to_the_limit():
     lat, lon = changed_points(mask, from_origin(500000, 2600000, 10, 10), CRS.from_epsg(32640), max_points=50)
     assert len(lat) == len(lon) == 50
     assert np.all((lat > 20) & (lat < 30))  # northing 2600 km in UTM zone 40N is about 23.5 degrees north
+
+
+# --- the frozen-encoder head and the colour-difference fallback ---------------------------------------------------
+
+def _head_checkpoint(tmp_path, threshold=None):
+    pytest.importorskip("torchvision")
+    from sat_change.models.head import ChangeHead
+    from sat_change.models.pretrained import PretrainedEncoder
+    from sat_change.training.fit_head import TrainConfig, save_final
+
+    torch.manual_seed(0)
+    cfg = TrainConfig(steps=1, batch_size=1, crop=32, lr=1e-3, weight_decay=0.0, pos_weight=1.0, dice_weight=1.0,
+                      folds=2, width=8, positive_fraction=0.5)
+    encoder = PretrainedEncoder(None)
+    path = tmp_path / "final.pt"
+    save_final(ChangeHead(width=8), path, cfg, "random", 0, encoder)
+    if threshold is not None:
+        payload = torch.load(path, weights_only=True)
+        payload["threshold"] = threshold
+        torch.save(payload, path)
+    return path
+
+
+@pytest.fixture
+def pair13(tmp_path):
+    rng = np.random.default_rng(1)
+    before = rng.uniform(500, 3000, (13, 64, 64)).astype(np.float32)
+    after = before.copy()
+    after[:, 10:30, 10:30] += 2000
+    np.save(tmp_path / "b13.npy", before)
+    np.save(tmp_path / "a13.npy", after)
+    return tmp_path / "b13.npy", tmp_path / "a13.npy"
+
+
+def test_load_detector_picks_the_head_loader_for_a_head_checkpoint(tmp_path):
+    from sat_change.models.checkpoint import load_detector
+    from sat_change.models.head import SiameseChange
+
+    assert isinstance(load_detector(_head_checkpoint(tmp_path)), SiameseChange)
+
+
+def test_a_head_detection_gives_probabilities_and_the_default_threshold(tmp_path, pair13):
+    from sat_change.detect import DEFAULT_HEAD_THRESHOLD
+    from sat_change.models.checkpoint import load_detector
+
+    detection = run_detection(load_detector(_head_checkpoint(tmp_path)), *pair13)
+    assert detection.score.shape == (64, 64) and 0 <= detection.score.min() <= detection.score.max() <= 1
+    assert detection.threshold == DEFAULT_HEAD_THRESHOLD
+
+
+def test_a_release_threshold_is_used_when_the_caller_gives_none(tmp_path, pair13):
+    from sat_change.models.checkpoint import load_detector
+
+    model = load_detector(_head_checkpoint(tmp_path, threshold=0.3))
+    assert run_detection(model, *pair13).threshold == pytest.approx(0.3)
+    assert run_detection(model, *pair13, threshold=0.7).threshold == pytest.approx(0.7)
+
+
+def test_a_head_refuses_an_image_with_the_wrong_band_count(tmp_path, pair):
+    from sat_change.models.checkpoint import load_detector
+
+    with pytest.raises(ValueError, match="13 Sentinel-2 bands"):
+        run_detection(load_detector(_head_checkpoint(tmp_path)), pair[0], pair[1])
+
+
+def test_the_colour_difference_needs_no_model_and_finds_the_change(pair):
+    from sat_change.detect import run_difference_detection
+
+    detection = run_difference_detection(pair[0], pair[1])
+    assert detection.score.shape == (SIZE, SIZE)
+    assert detection.mask[10:20, 10:20].mean() > 0.8 and detection.mask[25:, 25:].mean() < 0.2

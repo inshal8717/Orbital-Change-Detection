@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sat-change"
 version = "0.1.0"
-description = "Self-supervised satellite change detection with temporal contrastive learning"
+description = "Satellite change detection: self-supervised encoder, and a frozen SSL4EO-S12 encoder with a supervised head"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "torch>=2.1"]
+dependencies = ["numpy>=1.24", "torch>=2.1", "torchvision>=0.16"]
 
 [project.scripts]
 sat-change = "sat_change.__main__:main"
@@ -47,11 +47,11 @@ ignore = ["E501", "B905"]
 # Tests skip when torch is missing, so imports follow pytest.importorskip.
 "tests/*.py" = ["E402"]
 # matplotlib.use("Agg") must run before pyplot is imported.
-"src/sat_change/figures.py" = ["E402"]
+"src/sat_change/evaluation/figures.py" = ["E402"]
 "src/sat_change/example_images.py" = ["E402"]
 "src/sat_change/case_studies.py" = ["E402"]
 "src/sat_change/reproduce.py" = ["E402"]
-"src/sat_change/tables.py" = ["E402"]
+"src/sat_change/evaluation/tables.py" = ["E402"]
 
 [tool.mypy]
 python_version = "3.12"

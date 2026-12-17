@@ -2,7 +2,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from sat_change.model import SatelliteEncoder, feature_change, nt_xent
+from sat_change.models.encoder import SatelliteEncoder, feature_change, nt_xent
 
 
 def test_model_shapes_and_loss():

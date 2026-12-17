@@ -1,0 +1,25 @@
+{
+  "name": "head_ssl4eo",
+  "description": "Frozen SSL4EO-S12 ResNet-50 (MoCo, 13 bands) with a small supervised change head; scene-grouped 7-fold cross-validation on the 14 development scenes, three seeds. Settings were fixed before the first out-of-fold run.",
+  "encoder": {"weights": "resnet50_sentinel2_all_moco-df8b932e.pth", "frozen": true},
+  "head": {"width": 64},
+  "seeds": [42, 43, 44],
+  "train": {
+    "steps": 800,
+    "batch_size": 8,
+    "crop": 128,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "pos_weight": 10.0,
+    "dice_weight": 1.0,
+    "folds": 7,
+    "positive_fraction": 0.5
+  },
+  "score": {"tile_size": 512, "overlap": 32},
+  "success_rule": {
+    "bar": "diff_raw",
+    "metric": "pooled F1 at the development-fitted threshold",
+    "beats": "scene-resampled 95% interval of (head minus bar) has a lower bound above zero, for every seed",
+    "interval": "evaluation.protocol.compare, 2000 resamples, seed 0"
+  }
+}

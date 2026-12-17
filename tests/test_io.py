@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sat_change.io import (
+from sat_change.data.io import (
     discover_images,
     discover_masks,
     normalize_pair,

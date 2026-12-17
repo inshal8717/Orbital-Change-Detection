@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .io import normalize_pair, normalize_reflectance
+from sat_change.data.io import normalize_pair, normalize_reflectance
 
 
 def shared_difference(before: np.ndarray, after: np.ndarray) -> np.ndarray:

@@ -13,9 +13,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .io import write_image
-from .postprocess import binary_mask
-from .runtime import default_device, load_model, score_pair
+from sat_change.data.io import write_image
+from sat_change.evaluation.postprocess import binary_mask
+from sat_change.models.checkpoint import default_device, load_model
+from sat_change.models.inference import score_pair
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

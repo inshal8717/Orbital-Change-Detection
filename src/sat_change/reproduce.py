@@ -19,14 +19,17 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from sat_change import evaluate, synthetic, train
+from sat_change.data import synthetic
+from sat_change.data.io import discover_masks, pair_images, read_image, scene_key
+from sat_change.evaluation import single as evaluate
+from sat_change.evaluation.metrics import rank_auc, segmentation_metrics
+from sat_change.evaluation.postprocess import binary_mask
 from sat_change.example_images import per_photo_difference, raw_difference, shared_difference
-from sat_change.io import discover_masks, pair_images, read_image, scene_key
-from sat_change.metrics import rank_auc, segmentation_metrics
-from sat_change.model import SatelliteEncoder
+from sat_change.models.checkpoint import load_model
+from sat_change.models.encoder import SatelliteEncoder
+from sat_change.models.inference import score_pair
 from sat_change.paths import DATA_DOCS, ROOT
-from sat_change.postprocess import binary_mask
-from sat_change.runtime import load_model, score_pair
+from sat_change.training import pretrain as train
 
 TRAIN_SCENES = range(0, 8)
 HELDOUT_SCENES = range(8, 12)

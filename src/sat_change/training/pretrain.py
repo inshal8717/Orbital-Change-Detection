@@ -16,11 +16,11 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from .data import ContrastivePatchDataset, TemporalPairDataset
-from .model import SatelliteEncoder, dense_temporal_loss, nt_xent
-from .runtime import default_device
+from sat_change.data.pairs import ContrastivePatchDataset, TemporalPairDataset
+from sat_change.models.checkpoint import default_device
+from sat_change.models.encoder import SatelliteEncoder, dense_temporal_loss, nt_xent
 
-log = logging.getLogger("sat_change.train")
+log = logging.getLogger("sat_change.training.pretrain")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

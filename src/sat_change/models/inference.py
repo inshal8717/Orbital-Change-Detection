@@ -1,3 +1,5 @@
+"""Tiled inference: a dense change score for a registered before/after pair."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,24 +8,8 @@ from typing import Sequence
 import numpy as np
 import torch
 
-from .io import normalize_pair, normalize_reflectance, read_image
-from .model import SatelliteEncoder, feature_change
-
-
-def default_device() -> str:
-    return "cuda" if torch.cuda.is_available() else "cpu"
-
-
-def load_model(checkpoint: str | Path, device: str = "cpu") -> SatelliteEncoder:
-    """Load an encoder from a checkpoint written by ``sat_change.train``.
-
-    Only tensors and plain Python values are read (``weights_only=True``), so a downloaded checkpoint cannot run code.
-    """
-    payload = torch.load(checkpoint, map_location=device, weights_only=True)
-    config = payload.get("config", {})
-    model = SatelliteEncoder(config.get("bands", 4), config.get("width", 32), config.get("projection_dim", 128))
-    model.load_state_dict(payload["model"])
-    return model.to(device).eval()
+from sat_change.data.io import normalize_pair, normalize_reflectance, read_image
+from sat_change.models.encoder import SatelliteEncoder, feature_change
 
 
 def tile_starts(length: int, tile: int, step: int) -> list[int]:

@@ -8,9 +8,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from sat_change import train  # noqa: E402
-from sat_change.data import TemporalPairDataset  # noqa: E402
-from sat_change.model import SatelliteEncoder, dense_temporal_loss  # noqa: E402
+from sat_change.data.pairs import TemporalPairDataset  # noqa: E402
+from sat_change.models.encoder import SatelliteEncoder, dense_temporal_loss  # noqa: E402
+from sat_change.training import pretrain as train  # noqa: E402
 
 
 def write_pair(root: Path, scene: str, size: int = 40, with_mask: bool = False) -> None:
@@ -30,7 +30,7 @@ def test_pair_patches_show_the_same_ground(tmp_path: Path, monkeypatch):
     dataset = TemporalPairDataset(tmp_path, patch_size=16, samples_per_epoch=4)
     # Switch brightness jitter off: with identical dates the two views must then be identical,
     # which proves the crop, flips and rotation are shared.
-    monkeypatch.setattr("sat_change.data.photometric", lambda x: x)
+    monkeypatch.setattr("sat_change.data.pairs.photometric", lambda x: x)
     for i in range(4):
         before, after = dataset[i]
         assert before.shape == (4, 16, 16)

@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from sat_change import protocol
-from sat_change.postprocess import make_postprocess, remove_small_components
+from sat_change.evaluation import protocol
+from sat_change.evaluation.postprocess import make_postprocess, remove_small_components
 
 
 def scene(seed: int, shift: float = 0.0, size: int = 40):

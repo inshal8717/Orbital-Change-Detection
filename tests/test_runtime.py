@@ -3,13 +3,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sat_change.io import normalize_pair
-from sat_change.runtime import tile_starts
+from sat_change.data.io import normalize_pair
+from sat_change.models.inference import tile_starts
 
 torch = pytest.importorskip("torch")
 
-from sat_change.model import SatelliteEncoder, feature_change  # noqa: E402
-from sat_change.runtime import score_pair  # noqa: E402
+from sat_change.models.encoder import SatelliteEncoder, feature_change  # noqa: E402
+from sat_change.models.inference import score_pair
 
 
 @pytest.mark.parametrize("length,tile,step", [(10, 4, 3), (64, 16, 8), (50, 32, 24), (33, 32, 31), (7, 32, 16)])

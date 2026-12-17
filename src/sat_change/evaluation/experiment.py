@@ -31,13 +31,15 @@ from typing import Callable
 import numpy as np
 import torch
 
-from sat_change import baselines, protocol
-from sat_change.benchmark import Scene, load_splits, split_scenes
-from sat_change.io import read_image
-from sat_change.model import SatelliteEncoder
+from sat_change.data.io import read_image
+from sat_change.data.scenes import Scene, load_splits, split_scenes
+from sat_change.evaluation import protocol
+from sat_change.evaluation.postprocess import make_postprocess
+from sat_change.models import baselines
+from sat_change.models.checkpoint import load_model
+from sat_change.models.encoder import SatelliteEncoder
+from sat_change.models.inference import score_pair
 from sat_change.paths import ROOT
-from sat_change.postprocess import make_postprocess
-from sat_change.runtime import load_model, score_pair
 
 NETWORK_METHODS = ("trained", "untrained")
 

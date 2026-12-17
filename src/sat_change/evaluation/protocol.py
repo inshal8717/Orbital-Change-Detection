@@ -17,8 +17,8 @@ from typing import Callable
 
 import numpy as np
 
-from .metrics import average_precision, best_f1_threshold, pr_curve, rank_auc
-from .postprocess import otsu_threshold
+from sat_change.evaluation.metrics import average_precision, best_f1_threshold, pr_curve, rank_auc
+from sat_change.evaluation.postprocess import otsu_threshold
 
 PostProcess = Callable[[np.ndarray], np.ndarray]
 

@@ -19,6 +19,7 @@ from typing import Iterator
 import numpy as np
 import streamlit as st
 
+from sat_change.data.io import read_image
 from sat_change.detect import (
     Detection,
     changed_points,
@@ -27,17 +28,19 @@ from sat_change.detect import (
     geotiff_bytes,
     has_geo,
     run_detection,
+    run_difference_detection,
 )
-from sat_change.io import read_image
+from sat_change.models.checkpoint import load_detector
 from sat_change.paths import OUTPUTS, ROOT
-from sat_change.runtime import load_model
 
 IMAGE_TYPES = ["npy", "tif", "tiff"]
+METHOD_MODEL = "Trained checkpoint"
+METHOD_DIFFERENCE = "Colour difference (no model)"
 
 
 @st.cache_resource(show_spinner=False)
 def cached_model(checkpoint: str):
-    return load_model(checkpoint)
+    return load_detector(checkpoint)
 
 
 @contextmanager
@@ -130,8 +133,9 @@ def show_results(detection: Detection, truth: np.ndarray | None = None) -> None:
 def sidebar_inputs(checkpoints: list[Path]):
     with st.sidebar:
         st.header("Inputs")
+        method = st.radio("Method", [METHOD_MODEL, METHOD_DIFFERENCE])
         checkpoint = None
-        if checkpoints:
+        if method == METHOD_MODEL and checkpoints:
             checkpoint = st.selectbox("Model checkpoint", checkpoints, format_func=lambda p: str(p.relative_to(ROOT)))
         before = st.file_uploader("Before image", type=IMAGE_TYPES)
         after = st.file_uploader("After image", type=IMAGE_TYPES)
@@ -141,21 +145,21 @@ def sidebar_inputs(checkpoints: list[Path]):
         threshold = st.number_input("Threshold (0 = Otsu)", min_value=0.0, value=0.0, step=0.01)
         run = st.button("Run detection", type="primary", use_container_width=True)
     fixed = None if threshold == 0 else float(threshold)
-    return checkpoint, before, after, truth, tile_size, overlap, fixed, run
+    return method, checkpoint, before, after, truth, tile_size, overlap, fixed, run
 
 
 def main() -> None:
     st.set_page_config(page_title="Satellite Change Detection", page_icon=":satellite:", layout="wide")
     st.title("Satellite Change Detection")
-    st.caption("Self-supervised feature comparison for registered before/after imagery.")
+    st.caption("Change detection for registered before/after imagery: a trained model, or a plain colour difference.")
 
     checkpoints = sorted(OUTPUTS.glob("**/*.pt"))
-    checkpoint, before_up, after_up, truth_up, tile_size, overlap, fixed, run = sidebar_inputs(checkpoints)
+    method, checkpoint, before_up, after_up, truth_up, tile_size, overlap, fixed, run = sidebar_inputs(checkpoints)
 
     if not run:
-        st.info("Choose a checkpoint and upload a registered before/after pair to begin.")
+        st.info("Choose a method and upload a registered before/after pair to begin.")
         return
-    if checkpoint is None:
+    if method == METHOD_MODEL and checkpoint is None:
         st.error("No checkpoint was found under outputs/. Train a model first: python -m sat_change train --help")
         return
     if before_up is None or after_up is None:
@@ -164,11 +168,14 @@ def main() -> None:
 
     try:
         with uploaded_as_file(before_up) as before_path, uploaded_as_file(after_up) as after_path:
-            with st.spinner("Running tiled change detection..."):
-                detection = run_detection(
-                    cached_model(str(checkpoint)), before_path, after_path,
-                    tile_size=tile_size, overlap=overlap, threshold=fixed,
-                )
+            with st.spinner("Running change detection..."):
+                if method == METHOD_DIFFERENCE:
+                    detection = run_difference_detection(before_path, after_path, threshold=fixed)
+                else:
+                    detection = run_detection(
+                        cached_model(str(checkpoint)), before_path, after_path,
+                        tile_size=tile_size, overlap=overlap, threshold=fixed,
+                    )
             truth = None
             if truth_up is not None:
                 with uploaded_as_file(truth_up) as truth_path:

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from sat_change.metrics import rank_auc, segmentation_metrics
-from sat_change.postprocess import binary_mask, otsu_threshold
+from sat_change.evaluation.metrics import rank_auc, segmentation_metrics
+from sat_change.evaluation.postprocess import binary_mask, otsu_threshold
 
 
 def test_metrics_perfect():
@@ -34,7 +34,7 @@ def test_otsu_separates_bimodal_values():
 
 
 def test_average_precision_matches_hand_computed_value():
-    from sat_change.metrics import average_precision
+    from sat_change.evaluation.metrics import average_precision
 
     score = np.array([0.9, 0.8, 0.7, 0.6])
     target = np.array([1, 0, 1, 0])
@@ -45,14 +45,14 @@ def test_average_precision_matches_hand_computed_value():
 
 
 def test_average_precision_treats_ties_as_one_cut():
-    from sat_change.metrics import average_precision
+    from sat_change.evaluation.metrics import average_precision
 
     # All four pixels share one score, so the only cut marks everything: precision 0.5 at recall 1.
     assert average_precision(np.ones(4), np.array([1, 0, 1, 0])) == pytest.approx(0.5)
 
 
 def test_best_f1_threshold_finds_the_separating_cut():
-    from sat_change.metrics import best_f1_threshold, segmentation_metrics
+    from sat_change.evaluation.metrics import best_f1_threshold, segmentation_metrics
 
     score = np.array([0.1, 0.2, 0.3, 0.8, 0.9, 0.35])
     target = np.array([0, 0, 0, 1, 1, 0])
@@ -64,7 +64,7 @@ def test_best_f1_threshold_finds_the_separating_cut():
 
 
 def test_best_f1_threshold_agrees_with_brute_force():
-    from sat_change.metrics import best_f1_threshold, segmentation_metrics
+    from sat_change.evaluation.metrics import best_f1_threshold, segmentation_metrics
 
     rng = np.random.default_rng(0)
     target = rng.random(500) < 0.1
@@ -76,7 +76,7 @@ def test_best_f1_threshold_agrees_with_brute_force():
 
 
 def test_pr_curve_is_consistent_with_its_thresholds():
-    from sat_change.metrics import pr_curve, segmentation_metrics
+    from sat_change.evaluation.metrics import pr_curve, segmentation_metrics
 
     rng = np.random.default_rng(1)
     target = rng.random(400) < 0.2

@@ -12,8 +12,10 @@ import pytest
 pytest.importorskip("torch")
 
 
-from sat_change import evaluate, predict, train  # noqa: E402
-from sat_change import synthetic as make_synthetic
+from sat_change import predict  # noqa: E402
+from sat_change.data import synthetic as make_synthetic
+from sat_change.evaluation import single as evaluate  # noqa: E402
+from sat_change.training import pretrain as train  # noqa: E402
 
 
 def test_full_pipeline_on_synthetic_data(tmp_path: Path):

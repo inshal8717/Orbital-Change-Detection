@@ -22,12 +22,13 @@ from pathlib import Path
 
 import numpy as np
 
-from sat_change import baselines  # noqa: E402
-from sat_change.io import pair_images, read_image, scene_key  # noqa: E402
-from sat_change.metrics import segmentation_metrics  # noqa: E402
+from sat_change.data.io import pair_images, read_image, scene_key  # noqa: E402
+from sat_change.evaluation.metrics import segmentation_metrics  # noqa: E402
+from sat_change.evaluation.postprocess import binary_mask  # noqa: E402
+from sat_change.models import baselines  # noqa: E402
+from sat_change.models.checkpoint import load_model
+from sat_change.models.inference import score_pair
 from sat_change.paths import ROOT
-from sat_change.postprocess import binary_mask  # noqa: E402
-from sat_change.runtime import load_model, score_pair  # noqa: E402
 
 SCALE = 3  # enlarge the 96 x 96 scenes so they are readable on the page
 CHANGED = (255, 140, 0)  # orange

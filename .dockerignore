@@ -1,0 +1,13 @@
+# Keep the image small: data and outputs are mounted or fetched, never baked in.
+.git
+.github
+.venv
+data
+outputs
+tests
+docs
+notebooks
+**/__pycache__
+.pytest_cache
+.coverage
+*.egg-info

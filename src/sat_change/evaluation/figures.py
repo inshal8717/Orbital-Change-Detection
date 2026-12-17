@@ -29,12 +29,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from sat_change import baselines  # noqa: E402
-from sat_change.benchmark import load_splits, split_scenes  # noqa: E402
-from sat_change.io import normalize_pair, read_image  # noqa: E402
+from sat_change.data.io import normalize_pair, read_image  # noqa: E402
+from sat_change.data.scenes import load_splits, split_scenes  # noqa: E402
+from sat_change.evaluation.postprocess import make_postprocess  # noqa: E402
+from sat_change.models import baselines  # noqa: E402
+from sat_change.models.checkpoint import load_model
+from sat_change.models.inference import score_pair
 from sat_change.paths import ROOT
-from sat_change.postprocess import make_postprocess  # noqa: E402
-from sat_change.runtime import load_model, score_pair  # noqa: E402
 
 BACKGROUND = np.array([38, 44, 53], np.uint8)      # dark slate: unchanged, not marked
 HIT = np.array([255, 255, 255], np.uint8)          # white: changed and marked

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from sat_change.benchmark import load_splits, make_splits, split_scenes, training_images, validate_splits
+from sat_change.data.scenes import load_splits, make_splits, split_scenes, training_images, validate_splits
 from sat_change.paths import ROOT
 
 SPLITS_FILE = ROOT / "docs" / "data" / "splits_v2.json"

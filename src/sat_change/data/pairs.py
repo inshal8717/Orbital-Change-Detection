@@ -8,7 +8,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import Dataset
 
-from .io import discover_images, normalize_pair, normalize_reflectance, pair_images, read_image
+from sat_change.data.io import discover_images, normalize_pair, normalize_reflectance, pair_images, read_image
 
 
 def augment(x: torch.Tensor) -> torch.Tensor:

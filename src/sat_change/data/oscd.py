@@ -20,8 +20,13 @@ is (re)created from OSCD's own train.txt / test.txt: the official test scenes
 are the test split, and ``--n-val`` scenes are drawn from the official training
 scenes with ``--seed``.
 
+``--supervised`` writes a second copy for the pretrained-encoder experiments (docs/research/FOUNDATION_PLAN.md):
+all 13 Sentinel-2 bands in the order the SSL4EO-S12 weights expect, and masks for the train scenes too. It goes to a
+separate folder (``data/benchmark13``) so the v2 benchmark, whose train scenes carry no labels, is never altered.
+
 Usage (from the repo root; needs the ``geo`` extra for rasterio):
     python -m sat_change fetch-oscd
+    python -m sat_change fetch-oscd --supervised
 """
 
 from __future__ import annotations
@@ -37,8 +42,8 @@ from pathlib import Path
 
 import numpy as np
 
-from sat_change.benchmark import SPLIT_NAMES, load_splits, make_splits
-from sat_change.io import write_image
+from sat_change.data.scenes import SPLIT_NAMES, load_splits, make_splits
+from sat_change.data.io import write_image
 from sat_change.paths import ROOT
 
 BASE_URL = "https://huggingface.co/datasets/hkristen/oscd/resolve/main/"
@@ -49,7 +54,13 @@ ARCHIVES = {
     "Test Labels": "2e195eaa1b788b99fa93ea8073e3780bc0b763000b0c49dbf70548acf1e5d67d",
 }
 BANDS = ("B02", "B03", "B04", "B08")  # blue, green, red, near-infrared; all native 10 m
-WANTED_SUFFIXES = tuple(f"_rect/{band}.tif" for band in BANDS) + (".txt", "-cm.tif")
+# All 13 bands in the order of sat_change.models.pretrained.SSL4EO_BANDS. OSCD's rectified folders hold every band on
+# one common grid (the coarser bands are already resampled), so they stack without further resampling.
+ALL_BANDS = ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B09", "B10", "B11", "B12")
+
+
+def wanted_suffixes(bands: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(f"_rect/{band}.tif" for band in bands) + (".txt", "-cm.tif")
 
 
 def sha256(path: Path) -> str:
@@ -74,12 +85,13 @@ def download(raw: Path) -> None:
             raise SystemExit(f"{target.name}: SHA-256 is {actual}, expected {expected}. Delete the file and retry.")
 
 
-def extract(raw: Path) -> None:
+def extract(raw: Path, bands: tuple[str, ...] = BANDS) -> None:
     """Extract only the members this project reads, refusing any path that leaves ``raw``."""
+    wanted = wanted_suffixes(bands)
     for name in ARCHIVES:
         with zipfile.ZipFile(raw / f"{PREFIX}{name}.zip") as archive:
             for member in archive.namelist():
-                if not member.endswith(WANTED_SUFFIXES):
+                if not member.endswith(wanted):
                     continue
                 destination = (raw / member).resolve()
                 if raw.resolve() not in destination.parents:
@@ -88,14 +100,16 @@ def extract(raw: Path) -> None:
                     archive.extract(member, raw)
 
 
-def read_band_stack(folder: Path) -> np.ndarray:
+def read_band_stack(folder: Path, bands: tuple[str, ...] = BANDS) -> np.ndarray:
     import rasterio
 
-    bands = []
-    for band in BANDS:
+    layers = []
+    for band in bands:
         with rasterio.open(folder / f"{band}.tif") as src:
-            bands.append(src.read(1).astype(np.float32))
-    return np.stack(bands)
+            layers.append(src.read(1).astype(np.float32))
+    if len({layer.shape for layer in layers}) != 1:
+        raise SystemExit(f"{folder}: bands have different shapes {sorted({layer.shape for layer in layers})}")
+    return np.stack(layers)
 
 
 def read_dates(path: Path) -> tuple[str, str]:
@@ -118,15 +132,21 @@ def read_mask(raw: Path, scene: str) -> np.ndarray:
     return (label == 2).astype(np.float32)
 
 
-def convert(raw: Path, output: Path, splits: dict[str, list[str]]) -> list[dict]:
+def convert(
+    raw: Path,
+    output: Path,
+    splits: dict[str, list[str]],
+    bands: tuple[str, ...] = BANDS,
+    train_masks: bool = False,
+) -> list[dict]:
     images = raw / f"{PREFIX}Images"
     rows = []
     for split in SPLIT_NAMES:
         shutil.rmtree(output / split, ignore_errors=True)
         for scene in splits[split]:
             date_1, date_2 = read_dates(images / scene / "dates.txt")
-            before = read_band_stack(images / scene / "imgs_1_rect")
-            after = read_band_stack(images / scene / "imgs_2_rect")
+            before = read_band_stack(images / scene / "imgs_1_rect", bands)
+            after = read_band_stack(images / scene / "imgs_2_rect", bands)
             if before.shape != after.shape:
                 raise SystemExit(f"{scene}: before {before.shape} and after {after.shape} differ")
             scene_dir = output / split / scene
@@ -134,7 +154,7 @@ def convert(raw: Path, output: Path, splits: dict[str, list[str]]) -> list[dict]
             write_image(scene_dir / "images" / f"{scene}_{date_2}.npy", after)
             row = {"scene": scene, "split": split, "before": date_1, "after": date_2,
                    "height": before.shape[1], "width": before.shape[2]}
-            if split != "train":  # train labels are never opened
+            if split != "train" or train_masks:  # v2 never opens train labels; --supervised does
                 mask = read_mask(raw, scene)
                 if mask.shape != before.shape[1:]:
                     raise SystemExit(f"{scene}: mask {mask.shape} does not match imagery {before.shape[1:]}")
@@ -146,17 +166,20 @@ def convert(raw: Path, output: Path, splits: dict[str, list[str]]) -> list[dict]
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--output", default=str(ROOT / "data" / "benchmark"))
+    p.add_argument("--output", default=None, help="default: data/benchmark, or data/benchmark13 with --supervised")
+    p.add_argument("--supervised", action="store_true",
+                   help="13 bands and train-scene masks, for the pretrained-encoder experiments (separate folder)")
     p.add_argument("--splits", default=str(ROOT / "docs" / "data" / "splits_v2.json"))
     p.add_argument("--write-splits", action="store_true", help="(re)create the splits file from OSCD's train/test lists")
     p.add_argument("--n-val", type=int, default=5)
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args(argv)
 
-    output = Path(args.output)
+    output = Path(args.output or ROOT / "data" / ("benchmark13" if args.supervised else "benchmark"))
+    bands = ALL_BANDS if args.supervised else BANDS
     raw = output / "raw"
     download(raw)
-    extract(raw)
+    extract(raw, bands)
 
     splits_path = Path(args.splits)
     if args.write_splits or not splits_path.exists():
@@ -176,7 +199,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"wrote {splits_path}")
     splits = load_splits(splits_path)
 
-    rows = convert(raw, output, splits)
+    rows = convert(raw, output, splits, bands, train_masks=args.supervised)
     (output / "scenes.json").write_text(json.dumps(rows, indent=2) + "\n")
     for split in SPLIT_NAMES:
         print(f"{split:5s} {len(splits[split]):2d} scenes: {', '.join(splits[split])}")

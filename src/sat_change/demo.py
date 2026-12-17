@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import argparse
 
-from sat_change import evaluate, synthetic, train
-from sat_change.io import discover_masks, pair_images
+from sat_change.data import synthetic
+from sat_change.data.io import discover_masks, pair_images
+from sat_change.evaluation import single as evaluate
 from sat_change.paths import DATA, ROOT
+from sat_change.training import pretrain as train
 
 REAL_ROOT = DATA / "real"
 SYNTH_ROOT = DATA / "synthetic"

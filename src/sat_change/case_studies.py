@@ -35,10 +35,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from sat_change import baselines, predict  # noqa: E402
-from sat_change.io import normalize_pair, pair_images, read_image, write_image  # noqa: E402
+from sat_change import predict  # noqa: E402
+from sat_change.data.io import normalize_pair, pair_images, read_image, write_image  # noqa: E402
+from sat_change.evaluation.postprocess import make_postprocess, otsu_threshold  # noqa: E402
+from sat_change.models import baselines  # noqa: E402
 from sat_change.paths import ROOT
-from sat_change.postprocess import make_postprocess, otsu_threshold  # noqa: E402
 
 MODEL_COLOUR = (255, 140, 0)     # orange
 DIFF_COLOUR = (0, 200, 255)      # cyan

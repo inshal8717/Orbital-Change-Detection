@@ -65,7 +65,7 @@ you learn.
 
 ### B. Score fusion across scales
 
-- The current score averages three feature scales equally (`src/sat_change/model.py`). Search over the scale weights on
+- The current score averages three feature scales equally (`src/sat_change/models/encoder.py`). Search over the scale weights on
   validation, using a coarse grid. Keep the weights simple, such as one number per scale.
 - Try a geometric mean instead of an arithmetic mean.
 

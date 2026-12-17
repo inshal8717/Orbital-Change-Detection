@@ -22,10 +22,13 @@ import json
 import re
 import sys
 
+import numpy as np
+
 from sat_change.paths import ROOT
 
 DOCUMENTS = ["README.md", "docs/research/V2_RESULTS.md", "docs/research/CASE_STUDIES.md", "docs/research/V2_EXPERIMENTS.md",
-             "docs/research/V2_IMPROVEMENT_SUMMARY.md"]
+             "docs/research/V2_IMPROVEMENT_SUMMARY.md",
+             "docs/research/FOUNDATION_RESULTS.md"]
 BLOCK = re.compile(r"(<!-- v2:(\w+)((?: \w+=[^ ]+)*) -->\n)(.*?)(<!-- /v2 -->)", re.S)
 LABELS = {
     "diff_shared": "Colour difference, shared stretch",
@@ -194,6 +197,51 @@ def experiments(data: dict, **_) -> str:
                   "Validation PR-AUC", "Decision"], rows)
 
 
+FOUNDATION_LABELS = {
+    "diff_raw": "Colour difference, raw values (the bar)",
+    "diff_shared": "Colour difference, shared stretch",
+    "head_pretrained": "Frozen SSL4EO-S12 encoder + head",
+    "head_random": "Same architecture, random encoder weights",
+}
+FOUNDATION_KEY = {"dev": "loso", "test": "fixed"}
+
+
+def _mean_std(values: list[float]) -> str:
+    return f"{np.mean(values):.3f} ± {np.std(values):.3f}" if len(values) > 1 else f"{values[0]:.3f}"
+
+
+def foundation_table(data: dict, split: str = "dev", **_) -> str:
+    """One row per method; learned methods show mean ± std over seeds. The oracle column is an upper bound."""
+    section = data.get(split)
+    if section is None:
+        return "Not run yet.\n"
+    key, rows = FOUNDATION_KEY[split], []
+    for method, label in FOUNDATION_LABELS.items():
+        runs = list(section["methods"].get(method, {}).values())
+        if not runs:
+            continue
+        rows.append([label,
+                     _mean_std([r[key]["pooled"]["f1"] for r in runs]),
+                     _mean_std([r[key]["mean"]["f1"] for r in runs]),
+                     _mean_std([r["ranking"]["pooled"]["auroc"] for r in runs]),
+                     _mean_std([r["ranking"]["pooled"]["ap"] for r in runs]),
+                     _mean_std([r["oracle"]["f1"] for r in runs])])
+    return table(["Method", "Pooled F1", "Mean scene F1", "AUROC", "PR-AUC", "Oracle F1 (upper bound)"], rows)
+
+
+def foundation_compare(data: dict, split: str = "dev", **_) -> str:
+    """Pooled-F1 difference (first minus second) with its scene-resampled 95% interval, per seed, and the verdict."""
+    section = data.get(split)
+    if section is None:
+        return "Not run yet.\n"
+    rows = []
+    for name, entry in section["comparisons"].items():
+        cells = [f"{seed}: {c['pooled_f1_diff']:+.3f} [{c['pooled_f1_diff_ci95'][0]:+.3f}, {c['pooled_f1_diff_ci95'][1]:+.3f}]"
+                 for seed, c in entry["per_seed"].items()]
+        rows.append([name, "<br>".join(cells), entry["verdict"] or "n/a"])
+    return table(["Comparison", "Pooled F1 difference [95% interval]", "Verdict"], rows)
+
+
 def synthetic(data: dict, **_) -> str:
     """Held-out synthetic scenes (pipeline check only): one row per method, written by ``reproduce``."""
     rows = []
@@ -207,7 +255,8 @@ def synthetic(data: dict, **_) -> str:
 
 
 RENDERERS = {f.__name__: f for f in (test_main, test_combined, test_otsu, test_scene_mean, val_main, val_thresholds, paired,
-                                     per_scene, case_studies, case_sites, case_fetch, experiments, synthetic)}
+                                     per_scene, case_studies, case_sites, case_fetch, experiments, synthetic,
+                                     foundation_table, foundation_compare)}
 
 
 def render(text: str) -> str:
