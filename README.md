@@ -284,8 +284,7 @@ Records of that work: [`docs/research/V2_RESULTS.md`](docs/research/V2_RESULTS.m
 bin Rashid Al Maktoum Solar Park) were run with the v2 network, are unscored and are described in
 [`docs/research/CASE_STUDIES.md`](docs/research/CASE_STUDIES.md).
 
-The full README of that version is on the `satellite-pipeline` branch (renamed `satellite-pipeline-v2` if you have
-switched the default branch).
+The full README of that version is on the `satellite-pipeline-v2` branch.
 
 ## Real satellite data
 

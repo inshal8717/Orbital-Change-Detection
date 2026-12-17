@@ -1,6 +1,6 @@
 # Foundation-encoder plan (v3)
 
-Branch: `foundation-encoder` (from `satellite-pipeline`). Written 2026-12-17.
+Branch: `foundation-encoder`, now the default branch (branched from the old default, now `satellite-pipeline-v2`). Written 2026-12-17.
 Status: Steps 0 to 5 done and Steps 7 to 10 built. The gate passed (see `FOUNDATION_RESULTS.md`). Step 6 (publishing weights) and Step 8 (hosting) are the user's.
 
 This file is the working plan for a Claude Code session that has no memory of the conversation that produced it.
@@ -10,7 +10,7 @@ Read it fully before touching code. Tick boxes and extend the decision log as wo
 
 - Never read test-scene masks or score test scenes while developing. The single test pass happens in Step 5 and is
   recorded in `docs/data/v2_test_ledger.json`.
-- Never commit to the default branch. Work on `foundation-encoder` and open a PR into `satellite-pipeline`.
+- Never commit to the default branch (`foundation-encoder`). Work on a new branch and open a PR into it.
 - Before every commit: `ruff check .`, `mypy`, `pytest --cov` (CI floor is 55%). Commit only when the user asks.
 - Load third-party weights only with `torch.load(..., weights_only=True)` from a pinned file with a recorded SHA-256.
   Never use `trust_remote_code`.
