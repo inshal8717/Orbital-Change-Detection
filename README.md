@@ -15,6 +15,38 @@ buildings, roads, construction); other kinds of change such as deforestation or 
 > which lost to the colour difference (see "Earlier versions"). It has not been tried on any other dataset. Every
 > number below is on real data unless it is labelled synthetic.
 
+## Why this approach (the short version)
+
+**Why the project changed.** The first two versions trained a small network from scratch on unlabelled satellite
+images, with no change labels at all. On real data that network lost to a plain colour difference: pooled test F1 0.185
+against 0.330 (the first version scored 0.127). Six improvement experiments helped, but the cause was not something
+tuning could fix. The network had little to learn from (9 training scenes plus the unlabelled imagery on hand), and its
+training task, matching two views of one image, never told it which differences count as change. It also read seasonal
+change in farmland as change. Details are under "Earlier versions".
+
+**Why this approach.** Each part answers one of those problems:
+
+1. **A public encoder instead of our own pretraining.** SSL4EO-S12 was trained by its authors on a very large
+   collection of unlabelled Sentinel-2 images, far more than this project could collect or train on without a large GPU.
+   Reusing it gives us that scale for free.
+2. **A small supervised head instead of a label-free score.** Labels are the missing signal. They tell the model what
+   counts as change, and with them the model learns to ignore things like seasons and lighting.
+3. **A frozen encoder instead of fine-tuning.** Only 398,529 parameters are trained, against 23.5 million in the encoder.
+   That overfits less on 14 labelled scenes, trains on a CPU in about 50 minutes, and keeps the experiment simple enough
+   to check.
+4. **One fair test.** Every method uses one threshold rule, the settings and the success rule were fixed before the 10
+   test scenes were scored, and the test pass ran once.
+
+**What was given up.** It is no longer label-free, and it needs all 13 Sentinel-2 bands. The result answers a different
+question from the earlier work: does a supervised model on a pretrained encoder beat the best simple baseline? It does
+(0.53 against 0.33). It does not show that self-supervised pretraining beats a pixel difference, and with random encoder
+weights the same head already scores 0.39, so part of the gain comes from the head and the labels rather than from
+pretraining.
+
+**Not chosen, for now.** Pretraining a larger network ourselves on more unlabelled imagery would still lack a change
+signal and needs cloud GPUs. Fine-tuning the encoder needs more labelled scenes than OSCD offers. A newer geospatial
+model such as Prithvi-EO-2.0 is future work.
+
 ## What the project does and how to run it
 
 **Task.** Input: two co-registered Sentinel-2 images (all 13 bands, B1 to B12) of one place at two dates. Output: a
