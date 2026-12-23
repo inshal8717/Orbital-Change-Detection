@@ -2,11 +2,7 @@
 
 [![CI](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/inshal8717/Orbital-Change-Detection/actions/workflows/ci.yml)
 
-**In plain words:** give it two satellite photos of the same place, taken months apart, and it marks the pixels that
-changed. It does this with a neural network that someone else already trained on a very large collection of
-unlabelled Sentinel-2 satellite images (SSL4EO-S12). That network is kept as it is, and only a small change head on top
-of it is trained, using example masks of what counts as change. It has only been tested on urban change (new
-buildings, roads, construction); other kinds of change such as deforestation or flooding have not been tested.
+This project focuses on detecting changes in urban areas using satellite imagery captured at different points in time. By comparing two Sentinel-2 satellite images of the same location, taken several months apart, the model identifies areas where changes have occurred, such as new buildings, roads, and construction. It uses a pre-trained neural network developed using a large collection of unlabelled Sentinel-2 satellite images (SSL4EO-S12). Rather than training the entire network from scratch, the project keeps the pre-trained model unchanged and trains only a small additional component, known as the change detection head, using labelled examples of urban changes. The current scope is limited to urban change detection, with other types of changes, such as deforestation and flooding, left for future investigation.
 
 > **Status: a research project, tested on real data.** On the OSCD benchmark (24 Sentinel-2 scene pairs with change
 > masks) the model reaches a pooled F1 of about **0.53** on the 10 test scenes, against **0.33** for the best plain
