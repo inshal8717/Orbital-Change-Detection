@@ -65,9 +65,11 @@ per-pixel change probability map and a binary change mask. It says *where* somet
 | Try the model on a before/after pair | `python -m sat_change dashboard`, pick a head checkpoint, upload two 13-band images | seconds |
 | Reproduce the real-data results | see "Reproduce the real-data results" below | ~50 min per variant |
 | Interactive dashboard | `python -m sat_change dashboard` | - |
+| HTTP API for scripts or a frontend | `pip install -e ".[geo,api]"`, then `SAT_CHECKPOINT=outputs/release/head_ssl4eo_seed44.pt SAT_API_KEYS=<your key> python -m uvicorn --factory sat_change.api:create_app --port 8000` | seconds to start |
+| API in Docker | `docker build -f Dockerfile.api -t sat-change-api .`, then the run line in the Dockerfile's header | minutes to build |
 
 A trained head checkpoint is needed for your own pair. Train one with `fit-head`, or download the released head file
-(a small `.pt`, about 1.6 MB, attached to a GitHub Release, never stored in git) and place it under `outputs/`. The
+(a small `.pt`, about 1.6 MB, attached to a GitHub Release, never stored in git) and place it under `outputs/` (for the API, the path goes in `SAT_CHECKPOINT`). Details of the API, its keys and limits are under "API" below. The
 encoder weights are downloaded on first use and checked against a pinned SHA-256. Checkpoints are not stored in the
 repository.
 
