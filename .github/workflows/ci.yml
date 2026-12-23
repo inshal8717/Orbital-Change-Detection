@@ -25,7 +25,7 @@ jobs:
         run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install package and dev extras
-        run: pip install -e ".[geo,test,lint,dashboard]"
+        run: pip install -e ".[geo,test,lint,dashboard,api]"
 
       - name: Lint
         run: ruff check .
@@ -39,9 +39,11 @@ jobs:
         run: pytest -q --cov=sat_change --cov-report=term-missing --cov-fail-under=55
 
   docker:
-    # The dashboard image must keep building (it is not pushed anywhere).
+    # Both images must keep building (neither is pushed anywhere).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build the dashboard image
         run: docker build -t sat-change .
+      - name: Build the API image
+        run: docker build -f Dockerfile.api -t sat-change-api .

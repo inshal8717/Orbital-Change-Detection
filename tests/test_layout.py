@@ -50,7 +50,7 @@ def test_subpackages_import_only_downward():
 def test_every_module_belongs_to_a_package_or_the_interface_layer():
     interface = {
         "__init__", "__main__", "paths", "dashboard", "detect", "predict", "demo", "reproduce",
-        "case_studies", "example_images", "release",
+        "case_studies", "example_images", "release", "api",
     }
     stray = sorted(p.stem for p in PACKAGE.glob("*.py") if p.stem not in interface)
     assert not stray, f"modules left in the flat folder: {stray}"

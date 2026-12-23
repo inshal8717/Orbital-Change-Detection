@@ -33,6 +33,17 @@ def read_image(path: str | Path) -> tuple[np.ndarray, dict[str, Any]]:
     return arr, profile
 
 
+def image_shape(path: str | Path) -> tuple[int, int, int]:
+    """Bands, height and width of an image file, read from its header without loading the pixels."""
+    path = Path(path)
+    if path.suffix.lower() == ".npy":
+        shape = np.load(path, mmap_mode="r").shape
+        return (1, shape[0], shape[1]) if len(shape) == 2 else (shape[0], shape[1], shape[2])
+    rasterio = _import_rasterio()
+    with rasterio.open(path) as src:
+        return src.count, src.height, src.width
+
+
 def write_image(path: str | Path, arr: np.ndarray, profile: dict[str, Any] | None = None) -> None:
     """Write a 2-D or C x H x W array as ``.npy`` or GeoTIFF."""
     path = Path(path)
