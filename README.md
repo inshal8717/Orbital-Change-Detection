@@ -65,9 +65,11 @@ per-pixel change probability map and a binary change mask. It says *where* somet
 | Try the model on a before/after pair | `python -m sat_change dashboard`, pick a head checkpoint, upload two 13-band images | seconds |
 | Reproduce the real-data results | see "Reproduce the real-data results" below | ~50 min per variant |
 | Interactive dashboard | `python -m sat_change dashboard` | - |
+| HTTP API for scripts or a frontend | `pip install -e ".[geo,api]"`, then `SAT_CHECKPOINT=outputs/release/head_ssl4eo_seed44.pt SAT_API_KEYS=<your key> python -m uvicorn --factory sat_change.api:create_app --port 8000` | seconds to start |
+| API in Docker | `docker build -f Dockerfile.api -t sat-change-api .`, then the run line in the Dockerfile's header | minutes to build |
 
 A trained head checkpoint is needed for your own pair. Train one with `fit-head`, or download the released head file
-(a small `.pt`, about 1.6 MB, attached to a GitHub Release, never stored in git) and place it under `outputs/`. The
+(a small `.pt`, about 1.6 MB, attached to a GitHub Release, never stored in git) and place it under `outputs/` (for the API, the path goes in `SAT_CHECKPOINT`). Details of the API, its keys and limits are under "API" below. The
 encoder weights are downloaded on first use and checked against a pinned SHA-256. Checkpoints are not stored in the
 repository.
 
@@ -341,9 +343,11 @@ Not done yet:
 - **Prove what the pretraining adds.** The random-weight head reaches 0.39 on test, and the test cannot separate it from
   the pretrained one. More test scenes, or a bigger development set, would settle it.
 - **Compare with a published OSCD method** under the same protocol.
-- **Serving.** The dashboard is local only. A FastAPI backend is only worth building if something other than the
-  dashboard needs to call the model. Hosting a testing demo is a separate step the project owner takes.
-- **A Docker image.** A `Dockerfile` exists and CI builds it. It has not been run locally.
+- **Deploy the API.** The HTTP service exists (see "API" below). Deploying it, and any frontend, is a separate step the
+  project owner takes. Plan and open choices: [`docs/research/FASTAPI_PLAN.md`](docs/research/FASTAPI_PLAN.md).
+- **A run history.** Recording each request in a database, and asynchronous jobs, are described in that plan as an
+  optional second phase.
+- **Docker images.** Both images (dashboard and API) are built by CI. Neither has been run as a container locally.
 
 ## Limitations
 
@@ -357,7 +361,7 @@ This is a research baseline, not an operational product.
 - The output is a binary mask. It does not say what changed.
 - Scenes above about 2 million pixels are scored tile by tile, which differs from how the head was fitted. Only the OSCD
   scenes have been scored.
-- The Docker build and the Kaggle notebook have not been run.
+- The Docker images and the Kaggle notebook have not been run as such. CI only builds the images.
 - The released head should not be quoted for accuracy outside the OSCD setting. Encoder weights keep their CC-BY-4.0
   credit to the SSL4EO-S12 authors.
 
@@ -371,9 +375,9 @@ python -m pytest -q --cov=sat_change
 ```
 
 CI runs lint, type check and tests (with a coverage floor) on every push and pull request, on Python 3.10 and 3.12, and
-builds the Docker image (`.github/workflows/ci.yml`). The suite has 120 tests. It includes an end-to-end run on tiny
+builds the Docker image (`.github/workflows/ci.yml`). The suite has 141 tests. It includes an end-to-end run on tiny
 synthetic data, checks that the generated result tables match the committed results, checks that no scene sits in two
-splits, checks the import direction between subpackages, and tests the dashboard.
+splits, checks the import direction between subpackages, and tests the dashboard and the HTTP service.
 
 ## Dashboard
 
@@ -382,6 +386,41 @@ or a v2 self-supervised encoder), or a plain colour difference that needs no mod
 GeoTIFF), and optionally upload a mask. It shows the inputs, the change heatmap, the binary mask, the threshold and the
 changed fraction. With a mask, it also shows IoU, F1, precision, recall and AUROC. GeoTIFF inputs with CRS metadata get
 a map of changed pixels and GeoTIFF downloads. The dashboard runs locally only, and is not hosted.
+
+## API
+
+A small HTTP service runs the released head, for scripts, notebooks or a separate frontend. It adds no model logic: it
+calls the same `detect.run_detection` as the dashboard, and returned scores are identical.
+
+```bash
+pip install -e ".[geo,api]"
+SAT_CHECKPOINT=outputs/release/head_ssl4eo_seed44.pt SAT_API_KEYS=choose-a-long-random-key \
+  python -m uvicorn --factory sat_change.api:create_app --port 8000
+
+curl -H "X-API-Key: choose-a-long-random-key" -F before=@before.npy -F after=@after.npy localhost:8000/detect
+curl -H "X-API-Key: ..." -F before=@before.npy -F after=@after.npy "localhost:8000/detect?output=mask" -o mask.png
+```
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /health` | `{"status": "ok"}`. Never needs a key |
+| `GET /model` | Checkpoint SHA-256, default threshold, band order, pixel limit, release credits |
+| `POST /detect` | Fields `before` and `after` (13-band `.npy` or GeoTIFF, Sentinel-2 L1C digital numbers), optional `threshold` (0 to 1). `?output=summary` (default, JSON), `mask` (PNG, 0 or 255) or `score` (float32 `.npy`, the change probability) |
+
+Errors are JSON with a `detail` message: 401 missing or wrong key, 413 file or scene too large, 422 invalid input, 429 rate
+limit, 503 another scene is being scored. Interactive docs are at `/docs`.
+
+- **Keys.** `SAT_API_KEYS` takes one or more comma-separated keys. When it is set, `/model` and `/detect` need one in the
+  `X-API-Key` header, checked before any upload is read. Without it the service runs open, so set it for any public
+  deployment, and keep the keys in the host's secret store, never in the repository or the image.
+- **Limits.** One scene is scored at a time. A scene is limited to `SAT_MAX_PIXELS` (default 2 000 000, about 2.9 GB of
+  memory, so plan for a 4 GB host; 1 000 000 needs about 1.8 GB), a file to `SAT_MAX_UPLOAD_MB` (150), and each key to
+  `SAT_RATE_PER_MINUTE` (20). Nothing uploaded is kept. A scoring takes about 2 s for a 0.3 Mpx scene and 9 s for 2 Mpx on two
+  CPU cores.
+- **Other settings.** `SAT_THREADS` caps torch threads and `SAT_CORS_ORIGINS` allows browser origins. A key placed in
+  frontend code is visible to every visitor, so a public frontend should call the API through its own server.
+- **Docker.** `docker build -f Dockerfile.api -t sat-change-api .` builds a CPU-only image with the encoder weights baked in.
+  The head checkpoint is mounted at run time; the run line is in the Dockerfile's header.
 
 ## Project layout
 
@@ -399,7 +438,8 @@ src/sat_change/
     experiment, single, tables, figures, summary
   __main__.py    the single command line: python -m sat_change <command>
   dashboard.py   Streamlit page (thin layer over detect.py)
-  detect.py      checkpoint + two images -> score, mask, metrics (used by the dashboard and tests)
+  detect.py      checkpoint + two images -> score, mask, metrics (used by the dashboard, the API and tests)
+  api.py         FastAPI service (thin layer over detect.py)
   release.py     package a fitted head with its threshold and credits (export-head)
   predict.py, demo.py, reproduce.py, case_studies.py, example_images.py, paths.py
 configs/         one JSON file per experiment configuration (head_ssl4eo.json is v3)

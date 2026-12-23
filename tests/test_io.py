@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from sat_change.data.io import (
     discover_images,
@@ -79,3 +80,15 @@ def test_normalize_pair_scales_integer_reflectance_and_handles_nan():
     assert np.isfinite(nb).all() and np.isfinite(na).all()
     assert 0 <= nb.min() <= nb.max() <= 1 and 0 <= na.min() <= na.max() <= 1
     assert nb[0, 0, 0] == 0  # nodata becomes 0
+
+
+def test_image_shape_reads_the_header_for_npy_and_geotiff(tmp_path):
+    from sat_change.data.io import image_shape, write_image
+
+    np.save(tmp_path / "three.npy", np.zeros((13, 6, 7), np.float32))
+    np.save(tmp_path / "flat.npy", np.zeros((6, 7), np.float32))
+    assert image_shape(tmp_path / "three.npy") == (13, 6, 7)
+    assert image_shape(tmp_path / "flat.npy") == (1, 6, 7)
+    pytest.importorskip("rasterio")
+    write_image(tmp_path / "scene.tif", np.zeros((3, 6, 7), np.float32))
+    assert image_shape(tmp_path / "scene.tif") == (3, 6, 7)
